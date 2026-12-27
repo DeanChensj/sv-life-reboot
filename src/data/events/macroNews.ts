@@ -80,8 +80,8 @@ export const macroNewsEvents: Record<string, GameEvent> = {
     choices: [
       {
         text: '【主导核心创收项目】主动抢占公司最能赚钱的核心业务线',
-        reqBadge: '需主导核心项目或深厚人脉',
-        condition: (s) => (s.impact || 0) >= 10 || (s.network || 0) >= 15,
+        reqBadge: '需 Impact >= 10 或人脉广泛',
+        condition: (s) => (s.impact || 0) >= 10 || (s.network || 0) >= 20,
         effect: (s) => ({
           impact: (s.impact || 0) + 8,
           tc: s.tc + 4,

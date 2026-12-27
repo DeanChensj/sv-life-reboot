@@ -36,13 +36,14 @@ check('normalize MTS low -> L5', normalizeLevel('MTS', { tc: 30, impact: 0 } as 
 check('normalize Founder high impact -> L7', normalizeLevel('CEO & Founder', { impact: 50 } as GameState), 'L7 (Senior Staff)');
 
 // 4. Canonical (unified) organic promo bar — the single source that all promo sites now read.
-check('promoReq L6', getOrganicPromoReq('L6 (Staff)'), { impact: 20, leetcode: 65, charm: 15, network: 25, tc: 30, health: 35 });
-check('promoReq L7', getOrganicPromoReq('L7 (Senior Staff)'), { impact: 45, leetcode: 70, charm: 16, network: 35, tc: 45, health: 40 });
-check('promoReq L8', getOrganicPromoReq('L8 (Principal)'), { impact: 80, leetcode: 80, charm: 20, network: 50, tc: 65, health: 45 });
+//    Hidden `charm` is a soft probability weight only, never a hard gate.
+check('promoReq L6', getOrganicPromoReq('L6 (Staff)'), { impact: 20, leetcode: 65, network: 25, tc: 30, health: 35 });
+check('promoReq L7', getOrganicPromoReq('L7 (Senior Staff)'), { impact: 45, leetcode: 70, network: 35, tc: 45, health: 40 });
+check('promoReq L8', getOrganicPromoReq('L8 (Principal)'), { impact: 80, leetcode: 80, network: 50, tc: 65, health: 45 });
 check('hop gate L6/L7/L8', [getHopImpactGate('L6 (Staff)'), getHopImpactGate('L7 (Senior Staff)'), getHopImpactGate('L8 (Principal)')], [20, 45, 80]);
 
 // 5. meetsOrganicPromo: sprint skips tc+health; standard requires them.
-const base = { ...generateInitialState(), leetcode: 65, charm: 15, network: 25, impact: 20, tc: 10, health: 20 } as GameState;
+const base = { ...generateInitialState(), leetcode: 65, network: 25, impact: 20, tc: 10, health: 20 } as GameState;
 check('sprint ignores tc/health', meetsOrganicPromo(base, 'L6 (Staff)', { sprint: true }), true);
 check('standard needs tc/health', meetsOrganicPromo(base, 'L6 (Staff)'), false);
 const full = { ...base, tc: 30, health: 35 } as GameState;

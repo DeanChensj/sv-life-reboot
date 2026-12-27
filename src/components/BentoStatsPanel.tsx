@@ -2,7 +2,7 @@ import React from 'react';
 import type { GameState } from '../types';
 import { getJobDisplayInfo, getVisaDisplayInfo, getHousingDisplayInfo } from '../utils/gameStateSelectors';
 import { getFireNetWorth, getPropertyEquity } from '../constants/gameConstants';
-import { impactTier } from '../data/events/helpers';
+import { impactTier, networkTier } from '../data/events/helpers';
 
 interface BentoStatsPanelProps {
   gameState: GameState;
@@ -274,7 +274,10 @@ const BentoStatsPanelComponent: React.FC<BentoStatsPanelProps> = ({
             <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums tracking-tight text-violet-300">
               {Math.round(gameState.impact || 0)} <span className="text-xs font-normal text-violet-500/70">产出</span>
             </div>
-            <div className="text-[10px] text-violet-400/80 font-bold mt-0.5">{impactTier(gameState.impact || 0)}</div>
+            <div className="text-[10px] text-violet-400/80 font-bold mt-0.5 flex items-center justify-between gap-1">
+              <span>{impactTier(gameState.impact || 0)}</span>
+              <span className="text-sky-400/80 font-mono truncate" title="定性人脉层级">人脉: {networkTier(gameState.network || 10)}</span>
+            </div>
           </div>
         </div>
 

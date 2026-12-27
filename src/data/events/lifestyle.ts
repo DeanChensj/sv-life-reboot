@@ -57,7 +57,7 @@ export const lifestyleEvents: Record<string, GameEvent> = {
       {
         text: '【德扑私局 · 创投博弈】受邀参加 Palo Alto 创投圈德州扑克局，在牌桌上切磋算力与心理博弈',
         reqBadge: '需流动资产 >= $0.5w',
-        condition: (s) => (s.cash + (s.stocks || 0)) >= 0.5 || (s.network || 0) >= 20,
+        condition: (s) => (s.cash + (s.stocks || 0)) >= 0.5,
         effect: (_s) => ({}),
         nextEventId: 'poker_home_game',
       },
@@ -164,9 +164,13 @@ export const lifestyleEvents: Record<string, GameEvent> = {
       },
       {
         text: '【看展看演出】去 SF MOMA 看展或看独立乐队演出',
-        reqBadge: '需出众形象',
-        condition: (s) => (!s.relationship_status || s.relationship_status === 'single') && s.charm >= 15,
-        effect: (s) => ({ relationship_status: 'matched', partner_type: 'artist', charm: Math.min(s.max_charm ?? 25, s.charm + 3), message: '【匹配成功】在昏暗的 Livehouse 里，你与一位在设计学院读书的文青对上了眼。你们聊了王家卫和坂本龙一，进入 Matched 状态！' }),
+        condition: (s) => (!s.relationship_status || s.relationship_status === 'single'),
+        effect: (s) => {
+          const hit = gameRandom() < Math.min(0.90, 0.40 + ((s.charm || 10) / 35));
+          return hit
+            ? { relationship_status: 'matched', partner_type: 'artist', charm: Math.min(s.max_charm ?? 25, s.charm + 3), message: '【匹配成功】在昏暗的 Livehouse 里，你与一位在设计学院读书的文青对上了眼。你们聊了王家卫和坂本龙一，进入 Matched 状态！' }
+            : { charm: Math.min(s.max_charm ?? 25, s.charm + 1), message: '【随缘逛展】演出氛围很棒，虽没擦出火花，但你的审美谈吐小有提升。' };
+        },
         nextEventId: 'sv_year_end_settlement',
       },
       {
@@ -779,15 +783,21 @@ export const lifestyleEvents: Record<string, GameEvent> = {
       },
       {
         text: '【跟他探讨脑机接口】跟他探讨脑机接口，看能不能弄点融资',
-        reqBadge: '需一定社交气场',
         // Trimmed from a free +$10w to a plausible small pre-seed check.
-        effect: (s) => ({ 
-          charm: Math.min(s.max_charm ?? 25, s.charm + 3),
-          cash: s.cash + 3,
-          message: '你成功用一些炫酷的词汇忽悠了他，他当场决定给你打一小笔钱让你帮他开发一个“量子睡眠追踪”App。'
-        }),
+        effect: (s) => {
+          const hit = gameRandom() < Math.min(0.90, 0.45 + ((s.charm || 10) / 40));
+          return hit
+            ? {
+                charm: Math.min(s.max_charm ?? 25, s.charm + 3),
+                cash: s.cash + 3,
+                message: '你成功用一些炫酷的词汇忽悠了他，他当场决定给你打一小笔钱让你帮他开发一个“量子睡眠追踪”App。'
+              }
+            : {
+                health: Math.max(0, s.health - 4),
+                message: '对方听了五分钟就礼貌打断：“抱歉，我们的 LP 不投概念期睡眠 App。” 尴尬散场，消耗了一点精力。'
+              };
+        },
         nextEventId: 'sv_year_end_settlement',
-        condition: (s) => s.charm > 5
       }
     ]
   },
@@ -1289,13 +1299,21 @@ export const lifestyleEvents: Record<string, GameEvent> = {
       },
       {
         text: '【人脉内推】动用你的技术人脉与关系网，为伴侣内推大厂',
-        reqBadge: '需丰富人脉或硬核算法',
-        condition: (s) => (s.is_married || s.relationship_status === 'married') && ((s.network || 0) >= 15 || s.leetcode >= 45),
-        effect: (s) => ({
-          network: Math.min(100, (s.network || 0) + 5),
-          charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 2),
-          message: '你亲自帮伴侣 Mock Interview 并动用同行内推，伴侣两个月内闪电拿到 Meta/Google Offer！双职工现金流光速恢复！'
-        }),
+        condition: (s) => s.is_married || s.relationship_status === 'married',
+        effect: (s) => {
+          const hit = gameRandom() < Math.min(0.90, 0.45 + (s.leetcode >= 45 ? 0.25 : 0) + ((s.network || 10) / 100));
+          return hit
+            ? {
+                network: Math.min(100, (s.network || 0) + 5),
+                charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 2),
+                message: '你亲自帮伴侣 Mock Interview 并动用同行内推，伴侣两个月内闪电拿到 Meta/Google Offer！双职工现金流光速恢复！'
+              }
+            : {
+                cash: Math.max(0, s.cash - 2),
+                health: Math.max(0, s.health - 6),
+                message: '【内推遇冷】今年大厂 HC 极紧，几轮内推均止步于 Hiring Freeze。过渡期里家里不得不动用一点积蓄硬扛。'
+              };
+        },
         nextEventId: 'sv_year_end_settlement'
       },
       {
@@ -1530,21 +1548,32 @@ export const lifestyleEvents: Record<string, GameEvent> = {
       },
       {
         text: '【搬出《No Surprises Act》法案维权】援引联邦无意外法案，向加州保险局严正投诉网络外幽灵医生违规',
-        costBadge: '自付 $0.2w',
-        reqBadge: '需高情商 Charm >= 15 或 Network >= 15',
-        condition: (s) => (s.charm || 10) >= 15 || (s.network || 10) >= 15,
+        costBadge: '自付 $0.2w ~ $1.0w',
         effect: (s) => {
-          const assets = deductAssets(s, 0.2);
+          const win = gameRandom() < Math.min(0.90, 0.50 + ((s.charm || 10) / 50) + ((s.network || 10) / 150));
+          if (win) {
+            const assets = deductAssets(s, 0.2);
+            return {
+              ...assets,
+              charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 2),
+              health: Math.min(100, s.health + 22),
+              story_flags: {
+                ...(s.story_flags || {}),
+                icu_crisis_survived: true,
+                icu_legal_win: true,
+              },
+              message: '【法律维权大胜】你敏锐抓住了急诊救治中医院未经同意指派 Out-of-Network 网络外救护车与麻醉师的漏洞，引用联邦《No Surprises Act》反意外账单法案向监管机构投诉。医院法务部火速服软，仅象征性收取 $0.2w 即结案！(健康 +22，口碑大涨)'
+            };
+          }
+          const assets = deductAssets(s, 1.0);
           return {
             ...assets,
-            charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 2),
-            health: Math.min(100, s.health + 22),
+            health: Math.min(100, s.health + 15),
             story_flags: {
               ...(s.story_flags || {}),
               icu_crisis_survived: true,
-              icu_legal_win: true,
             },
-            message: '【法律维权大胜】你敏锐抓住了急诊救治中医院未经同意指派 Out-of-Network 网络外救护车与麻醉师的漏洞，引用联邦《No Surprises Act》反意外账单法案向监管机构投诉。医院法务部火速服软，仅象征性收取 $0.2w 即结案！(健康 +22，魅力 +2)'
+            message: '【协商折中结案】法务部咬定部分项目不完全适用无意外法案，但还是迫于投诉压力大幅让步，最终自付 $1.0w 结案并顺利恢复健康 (+15)。'
           };
         },
         nextEventId: 'sv_year_end_settlement'

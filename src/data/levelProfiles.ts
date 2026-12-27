@@ -27,7 +27,6 @@ export type CareerLevel =
 export interface PromoReq {
   impact: number;
   leetcode: number;
-  charm: number;
   network: number;
   tc: number;
   health: number;
@@ -66,19 +65,19 @@ export const LEVEL_PROFILES: Record<CareerLevel, LevelProfile> = {
   'L6 (Staff)': {
     rank: 6, label: 'L6 (Staff)', stage: 'staff_plus',
     className: 'text-purple-300 bg-purple-500/15 border-purple-500/30',
-    organicPromoReq: { impact: 20, leetcode: 65, charm: 15, network: 25, tc: 30, health: 35 },
+    organicPromoReq: { impact: 20, leetcode: 65, network: 25, tc: 30, health: 35 },
     hopImpactGate: 20,
   },
   'L7 (Senior Staff)': {
     rank: 7, label: 'L7 (Senior Staff)', stage: 'staff_plus',
     className: 'text-fuchsia-300 bg-fuchsia-500/15 border-fuchsia-500/30 shadow-[0_0_8px_rgba(217,70,239,0.25)]',
-    organicPromoReq: { impact: 45, leetcode: 70, charm: 16, network: 35, tc: 45, health: 40 },
+    organicPromoReq: { impact: 45, leetcode: 70, network: 35, tc: 45, health: 40 },
     hopImpactGate: 45,
   },
   'L8 (Principal)': {
     rank: 8, label: 'L8 (Principal)', stage: 'staff_plus',
     className: 'text-amber-300 bg-amber-500/15 border-amber-500/30 shadow-[0_0_8px_rgba(251,191,36,0.3)]',
-    organicPromoReq: { impact: 80, leetcode: 80, charm: 20, network: 50, tc: 65, health: 45 },
+    organicPromoReq: { impact: 80, leetcode: 80, network: 50, tc: 65, health: 45 },
     hopImpactGate: 80,
   },
 };
@@ -146,7 +145,7 @@ export const getHopImpactGate = (target: CareerLevel): number => LEVEL_PROFILES[
  * Level tenure (yearsInGrade) and the probabilistic roll stay with the caller.
  */
 export const meetsOrganicPromo = (
-  s: Pick<GameState, 'impact' | 'leetcode' | 'charm' | 'network' | 'tc' | 'health'>,
+  s: Pick<GameState, 'impact' | 'leetcode' | 'network' | 'tc' | 'health'>,
   target: CareerLevel,
   opts?: { sprint?: boolean },
 ): boolean => {
@@ -155,7 +154,6 @@ export const meetsOrganicPromo = (
   const statBar =
     (s.impact || 0) >= r.impact &&
     s.leetcode >= r.leetcode &&
-    (s.charm || 10) >= r.charm &&
     (s.network || 10) >= r.network;
   if (opts?.sprint) return statBar;
   return statBar && s.tc >= r.tc && s.health >= r.health;
@@ -185,7 +183,6 @@ export const promoBlockerHint = (s: GameState): string => {
   if ((s.impact || 0) < r.impact) gaps.push({ ratio: (s.impact || 0) / r.impact, note: 'Committee 觉得你的跨组影响力与项目声量还差点火候,尚未在更大范围留下不可替代的战果' });
   if ((s.leetcode || 0) < r.leetcode) gaps.push({ ratio: (s.leetcode || 0) / r.leetcode, note: '评审认为你的技术深度与系统设计硬实力仍需再沉淀' });
   if ((s.network || 10) < r.network) gaps.push({ ratio: (s.network || 10) / r.network, note: '你缺乏足够的高层 Sponsor 与跨部门 Leadership 背书,关键人没为你站台' });
-  if ((s.charm || 10) < r.charm) gaps.push({ ratio: (s.charm || 10) / r.charm, note: '你的向上管理与团队协作口碑还没打出来,汇报叙事不够有说服力' });
   if (gaps.length > 0) {
     gaps.sort((a, b) => a.ratio - b.ratio);
     return `【晋升复盘】冲击 ${target} 未果 —— ${gaps[0].note}。回去针对性补强,明年再冲!`;

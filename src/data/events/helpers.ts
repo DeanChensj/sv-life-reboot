@@ -31,6 +31,16 @@ export const IMPACT_TIERS: { min: number; label: string }[] = [
 ];
 export const impactTier = (n: number): string => (IMPACT_TIERS.find((t) => (n || 0) >= t.min) || IMPACT_TIERS[IMPACT_TIERS.length - 1]).label;
 
+// ── Network (人脉) — 定性展示档位，避免裸数值与黑箱硬门槛 ─────────────────
+export const NETWORK_TIERS: { min: number; label: string }[] = [
+  { min: 50, label: '大佬云集' },
+  { min: 35, label: '业内核心' },
+  { min: 20, label: '人脉广泛' },
+  { min: 10, label: '略有相识' },
+  { min: 0, label: '独行侠' },
+];
+export const networkTier = (n: number): string => (NETWORK_TIERS.find((t) => (n || 0) >= t.min) || NETWORK_TIERS[NETWORK_TIERS.length - 1]).label;
+
 // 加/减 impact 的安全封装(下限 0，无硬上限但天然被衰减压住)。
 export const addImpact = (s: GameState, delta: number): number => Math.max(0, (s.impact || 0) + (Number.isFinite(delta) ? delta : 0));
 

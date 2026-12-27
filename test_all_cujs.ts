@@ -2311,14 +2311,23 @@ console.log('--- [CUJ 24] 2-Screen Start: Difficulty Luck & Master Origin ---');
   const itemRes = itemChoice.effect(unemployed);
   assert(itemRes.cash === 4.4, 'Itemized 砍价自付 $0.6w');
 
-  // Choice 3: No Surprises Act 法律维权
+  // Choice 3: No Surprises Act 法律维权 (soft-probability, no hidden-stat hard gate)
   const legalChoice = icuEvent.choices[2];
   const lowCharm = { ...generateInitialState(nextCujSeed()), charm: 8, network: 5, cash: 5, status: 'playing' } as GameState;
   const highCharm = { ...generateInitialState(nextCujSeed()), charm: 18, network: 5, cash: 5, status: 'playing' } as GameState;
-  assert(legalChoice.condition ? !legalChoice.condition(lowCharm) : true, '低魅力/人脉不可维权');
-  assert(legalChoice.condition ? legalChoice.condition(highCharm) : false, '高魅力/人脉可维权');
-  const legalRes = legalChoice.effect(highCharm);
-  assert(legalRes.cash === 4.8, '维权后仅自付 $0.2w');
+  assert(!legalChoice.condition || legalChoice.condition(lowCharm), '维权不再被隐藏魅力硬门槛灰掉');
+  let lowWins = 0; let highWins = 0;
+  for (let i = 0; i < 60; i++) {
+    setGameSeed(nextCujSeed());
+    const lr = legalChoice.effect(lowCharm);
+    assert(lr.cash === 4.8 || lr.cash === 4.0, '维权自付在 $0.2w/$1.0w 之间');
+    if (lr.cash === 4.8) lowWins++;
+    setGameSeed(nextCujSeed());
+    const hr = legalChoice.effect(highCharm);
+    assert(hr.cash === 4.8 || hr.cash === 4.0, '高魅力维权自付在 $0.2w/$1.0w 之间');
+    if (hr.cash === 4.8) highWins++;
+  }
+  assert(highWins >= lowWins, `高魅力/人脉维权胜率不低于低魅力 (${highWins} vs ${lowWins})`);
 
   // Choice 4: 裸奔大出血 (安全扣减股票，不产生负现金)
   const uninsuredChoice = icuEvent.choices[3];

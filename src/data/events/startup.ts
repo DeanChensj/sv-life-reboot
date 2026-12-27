@@ -247,11 +247,11 @@ export const startupEvents: Record<string, GameEvent> = {
     choices: [
       {
         text: '【沙丘路路演融资】前往 Sand Hill Road (沙丘路) 向顶级 VC 演示 Pitch 寻求融资',
-        reqBadge: '需丰富人脉或出众形象 · 终局轮后不再融资',
+        reqBadge: '终局轮后不再融资',
         // The round ladder ends at the terminal/Pre-IPO round: once founder_stage === 'exit' the
         // raise is closed (it used to re-fire every year for +7500 valuation / +$30w cash / TC 30
         // with no cap — a farmable loop). Post-exit founders go through founder_exit_event.
-        condition: (s) => s.founder_stage !== 'exit' && ((s.network || 0) >= 15 || (s.charm || 0) >= 14),
+        condition: (s) => s.job_type === 'startup_founder' && s.founder_stage !== 'exit',
         effect: (s) => {
           const stage = s.founder_stage || 'pre_seed';
           const ecoBonus = s.macro_economy === 'bull' ? 0.15 : s.macro_economy === 'bear' ? -0.20 : 0;
@@ -734,15 +734,22 @@ export const startupEvents: Record<string, GameEvent> = {
       },
       {
         text: '【沙丘路咖啡馆堵门】直接杀到 Sand Hill Road 咖啡馆堵门当面 Re-pitch，力挽狂澜',
-        condition: (s) => (s.charm || 0) >= 14,
-        hideIfUnavailable: true,
         effect: (s) => {
-          const newVal = (s.company_valuation || 180) + 150;
+          const hit = gameRandom() < Math.min(0.85, 0.35 + ((s.charm || 10) / 40) + ((s.luck || 20) / 200));
+          if (hit) {
+            const newVal = (s.company_valuation || 180) + 150;
+            return {
+              charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 3),
+              health: Math.max(0, s.health - 6),
+              company_valuation: newVal,
+              message: `【强大的 Founder 气场】你在咖啡馆用极具感染力的 Demo 与最新 ARR 增长数据彻底打消了合伙人的顾虑，促成对方重新盖章签字（估值提升至 $${newVal}w）！`
+            };
+          }
+          const newVal = Math.max(100, (s.company_valuation || 180) - 20);
           return {
-            charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 3),
             health: Math.max(0, s.health - 6),
             company_valuation: newVal,
-            message: `【强大的 Founder 气场】你在咖啡馆用极具感染力的 Demo 与最新 ARR 增长数据彻底打消了合伙人的顾虑，促成对方重新盖章签字（估值提升至 $${newVal}w）！`
+            message: `【保安请出】合伙人嫌你太激进，礼貌地让前台把你请出了咖啡馆。市场传闻蔓延，估值小幅回落至 $${newVal}w。`
           };
         },
         nextEventId: 'sv_year_end_settlement',

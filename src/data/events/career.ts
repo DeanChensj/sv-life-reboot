@@ -3,7 +3,7 @@ import { getLevelScaledTC, midYearEventRouter, h1ToH2Router, afterCareerAction, 
 import { getTCBreakdown, isCorporateEmployee } from '../../utils/gameStateSelectors';
 import { isPermanentVisa, liquidateStocksToCover, isOwnedHousing } from '../../constants/gameConstants';
 import { isTopTierCSSchool } from '../schoolProfiles';
-import { meetsOrganicPromo, normalizeLevel, promoBlockerHint } from '../levelProfiles';
+import { meetsOrganicPromo, normalizeLevel, promoBlockerHint, getLevelRank } from '../levelProfiles';
 import { getCompanyDisplayName } from '../../utils/companyDisplayName';
 
 export const careerEvents: Record<string, GameEvent> = {
@@ -1045,9 +1045,9 @@ export const careerEvents: Record<string, GameEvent> = {
         nextEventId: h1ToH2Router,
       },
       {
-        text: '【高阶咨询 · 初创 Part-time Advisor & 求职私教】(需 L5+资深架构 或 广泛行业人脉)',
-        reqBadge: '需 L5+/资深人脉',
-        condition: (s) => Boolean(s.level?.includes('L5') || s.level?.includes('Senior') || s.level?.includes('L6') || s.level?.includes('Staff') || s.level?.includes('L7') || s.level?.includes('L8') || s.level?.includes('MTS') || (s.network || 10) >= 25),
+        text: '【高阶咨询 · 初创 Part-time Advisor & 求职私教】(需 L5+ 或人脉广泛)',
+        reqBadge: '需 L5+ 或人脉广泛',
+        condition: (s) => getLevelRank(s.level, s) >= 5 || (s.network || 10) >= 20,
         effect: (s) => {
           const successChance = 0.35 + ((s.network || 10) / 200) + ((s.charm || 10) / 200);
           const isTopAdvisor = gameRandom() < Math.min(0.80, successChance);
@@ -1331,8 +1331,8 @@ export const careerEvents: Record<string, GameEvent> = {
       },
       {
         text: '【强力人脉救援】联系 LinkedIn 熟人总监直通内部免试 referral 上岸',
-        reqBadge: '需深厚熟人关系',
-        condition: (s) => (s.network || 0) >= 35,
+        reqBadge: '需业内盟友或业内核心人脉',
+        condition: (s) => Boolean(Object.values(s.npcs || {}).some(n => n.status === 'ally')) || (s.network || 0) >= 35,
         effect: (s) => {
           const rescueCompanies = [
             { company: 'google', name: 'Google' },
@@ -3032,10 +3032,8 @@ export const careerEvents: Record<string, GameEvent> = {
     choices: [
       {
         text: '【战略对齐 · 豪赌跨组变革】制定跨组技术 RFC 强推数据孤岛整合，成败系于跨团队政治博弈',
-        reqBadge: '需深厚人脉或高领导力',
-        condition: (s) => (s.network || 0) >= 15 || (s.charm || 0) >= 12,
         effect: (s) => {
-          const win = gameRandom() < 0.62;
+          const win = gameRandom() < Math.min(0.85, Math.max(0.35, 0.42 + ((s.network || 10) / 100) * 0.22 + ((s.charm || 10) / 25) * 0.15));
           return win ? {
             impact: addImpact(s, 10),
             network: Math.min(100, (s.network || 10) + 8),
@@ -3429,8 +3427,8 @@ export const careerEvents: Record<string, GameEvent> = {
     choices: [
       {
         text: '【联手 Director Raj 运作高管互相背书】打通跨大厂 VP 政治同盟，锁定特别晋升与调薪',
-        reqBadge: '需与 Raj 结盟 或 深厚人脉',
-        condition: (s) => Boolean(s.story_flags?.raj_ally || s.npcs?.raj?.status === 'ally' || (s.network || 0) >= 40),
+        reqBadge: '需与 Raj 结盟或业内核心人脉',
+        condition: (s) => Boolean(s.story_flags?.raj_ally || s.npcs?.raj?.status === 'ally' || (s.network || 0) >= 35),
         effect: (s) => ({
           tc: s.tc + 5,
           impact: addImpact(s, 10),
@@ -3495,18 +3493,23 @@ export const careerEvents: Record<string, GameEvent> = {
       },
       {
         text: '【高情商捧杀 · 化敌为盟】当众夸赞 Raj 切中要害，会后约他喝威士忌利益交换结盟',
-        reqBadge: '需高情商魅力或深厚人脉',
-        condition: (s) => (s.charm || 0) >= 13 || (s.network || 0) >= 28,
-        effect: (s) => ({
-          impact: addImpact(s, 7),
-          network: Math.min(100, (s.network || 10) + 8),
-          story_flags: { ...(s.story_flags || {}), raj_rival: false, raj_ally: true },
-          npcs: {
-            ...(s.npcs || {}),
-            raj: { name: 'Raj', role: 'mentor', status: 'ally', note: '不打不相识，已与你化敌为友结成利益同盟' },
-          },
-          message: '【化敌为友】你在会上给足了 Raj 台阶，会后私下承诺将他的底层组件纳入二期规划。Raj 喜出望外，不仅一路绿灯放行，还彻底倒向你成为坚实的政治盟友！',
-        }),
+        effect: (s) => {
+          const win = gameRandom() < Math.min(0.85, 0.35 + ((s.charm || 10) / 40) + ((s.network || 10) / 100));
+          return win ? {
+            impact: addImpact(s, 7),
+            network: Math.min(100, (s.network || 10) + 8),
+            story_flags: { ...(s.story_flags || {}), raj_rival: false, raj_ally: true },
+            npcs: {
+              ...(s.npcs || {}),
+              raj: { name: 'Raj', role: 'mentor', status: 'ally', note: '不打不相识，已与你化敌为友结成利益同盟' },
+            },
+            message: '【化敌为友】你在会上给足了 Raj 台阶，会后私下承诺将他的底层组件纳入二期规划。Raj 喜出望外，不仅一路绿灯放行，还彻底倒向你成为坚实的政治盟友！',
+          } : {
+            impact: Math.max(0, (s.impact || 0) - 3),
+            health: Math.max(0, s.health - 5),
+            message: '【拍马屁翻车】Raj 一眼看穿了你的套近乎，冷笑一声当场拒绝了威士忌邀约。你在组里的风评与精力都受到了点小挫折。',
+          };
+        },
         nextEventId: h1ToH2Router,
       },
       {

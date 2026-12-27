@@ -102,7 +102,7 @@ const LOOP_WHITELIST = new Set<string>([
   // trader→trader_annual_strategy、其余→sv_daily_life),它们是各职业「一年的起点」,可跨年多次进入。
   'sv_daily_life', 'founder_annual_strategy', 'trader_annual_strategy', 'sv_year_end_settlement',
   // 年中可反复开的操作面板(商城/管房产/副业菜单/换租),同一年内多次进入合法。
-  'choose_housing', 'manage_rental_properties', 'side_hustle_hub', 'change_rental',
+  'choose_housing', 'side_hustle_hub',
   // 「解决前不放行」的危机/重试面板:失业求职、H1B 签证危机链。这些按设计会在自救选项失败后
   // 回到面板重试,直到解决(拿到 offer / 换签证 / EB-5 兜底 / game_over 遣返)或年终结算,是与
   // sv_daily_life 同类的年内枢纽,而非死循环。它们各自都有确定性的终局出口,不会真无限。

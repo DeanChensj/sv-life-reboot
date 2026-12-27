@@ -1155,10 +1155,6 @@ console.log('--- [CUJ 8] Save Schema Migration & Deterministic PRNG ---');
   assert(events['property_hoa_special_assessment'].choices.some((c) => !c.condition), 'HOA special assessment has an always-available safe finance branch (no forced bankruptcy)');
   const taxDefer = choiceOf('property_supplemental_tax_hike', '延期与分期')!;
   assert(taxDefer.condition!({ ...generateInitialState(nextCujSeed()), cash: 2 } as GameState) === true, 'tax-hike safe deferral covers cash in [1,3)');
-  // #7: luxury-car overdraft branch never drives cash below 0.
-  const tow = choiceOf('luxury_car_vandalism_towing', '信用卡透支')!;
-  const towRes = tow.effect({ ...generateInitialState(nextCujSeed()), cash: 0.2, stocks: 0 } as GameState);
-  assert((towRes.cash ?? 0) >= 0, 'luxury-car overdraft branch floors cash at 0 (no forced bankruptcy)');
 
   console.log('✅ CUJ 19 Passed\n');
 }
@@ -2568,32 +2564,7 @@ console.log('--- [CUJ 24] 2-Screen Start: Difficulty Luck & Master Origin ---');
 // CUJ 52: 硅谷防破产与财务梗事件 (我是学生砍价 / 前任独角兽暴富 / 房贷断供危机)
 // -----------------------------------------------------------------------------
 {
-  console.log('--- [CUJ 52] 硅谷防破产与财务梗事件 (我是学生 / 前任暴富 / 房贷断供) ---');
-
-  // 1. 【我是学生，可以少算点吗？】
-  const changeRental = events['change_rental'];
-  const studentChoice = changeRental.choices.find((c) => c.text.includes('我是学生'))!;
-  assert(!!studentChoice, 'change_rental 包含【我是学生，可以少算点吗？】砍价选项');
-
-  const f1Student: GameState = {
-    ...generateInitialState(nextCujSeed()),
-    visa: 'F1 (学生)',
-    job_type: undefined,
-    rent: 2.0,
-    cash: 2.0,
-  } as GameState;
-  const studentRes = studentChoice.effect(f1Student);
-  assert(studentRes.rent! < 2.0 && studentRes.cash! > 2.0, '真实学生砍价成功减免房租');
-
-  const employedSwe: GameState = {
-    ...generateInitialState(nextCujSeed()),
-    visa: 'H1B (工签)',
-    job_type: 'big_tech',
-    rent: 2.0,
-    charm: 15,
-  } as GameState;
-  // The haggle is now a real-student-only option (F-1/CPT), so an employed H-1B SWE never sees it.
-  assert(!!studentChoice.condition && !studentChoice.condition(employedSwe), '大厂高薪码农看不到学生砍价选项 (仅限 F-1/CPT 学生)');
+  console.log('--- [CUJ 52] 硅谷防破产与财务梗事件 (前任暴富 / 房贷断供) ---');
 
   // 2. 【前任独角兽暴富】
   const unicornEvent = events['ex_spouse_unicorn_exit'];
@@ -2663,7 +2634,7 @@ console.log('--- [CUJ 24] 2-Screen Start: Difficulty Luck & Master Origin ---');
 // CUJ 54: Achievement Codex triggers and integrity
 {
   console.log('--- [CUJ 54] Achievement Codex triggers and integrity ---');
-  assert(ACHIEVEMENTS.length === 27, `ACHIEVEMENTS codex has 27 total achievements (actual: ${ACHIEVEMENTS.length})`);
+  assert(ACHIEVEMENTS.length === 25, `ACHIEVEMENTS codex has 25 total achievements (actual: ${ACHIEVEMENTS.length})`);
 
   const base = generateInitialState(nextCujSeed());
 
@@ -2687,9 +2658,9 @@ console.log('--- [CUJ 24] 2-Screen Start: Difficulty Luck & Master Origin ---');
   const grindWin = checkAndUnlockAchievements({ ...base, story_flags: { last_perf_rating: 'EE' } });
   assert(grindWin.includes('grind_god'), 'grind_god unlocks when last_perf_rating is EE');
 
-  // 6. 猫狗双全
-  const petWin = checkAndUnlockAchievements({ ...base, has_cat: true, has_dog: true });
-  assert(petWin.includes('cats_and_dogs'), 'cats_and_dogs unlocks when having both cat and dog');
+  // 6. 湾区房东 (ADU 被动租金)
+  const landlordWin = checkAndUnlockAchievements({ ...base, has_housing: true, rental_income: 1.2 });
+  assert(landlordWin.includes('bay_area_landlord'), 'bay_area_landlord unlocks when owning a home with ADU rental income');
 
   // 7. ICC 绝地求生
   const iccWin = checkAndUnlockAchievements({ ...base, company: 'google', story_flags: { icc_hired: true } });
@@ -4058,30 +4029,14 @@ console.log('--- [CUJ 24] 2-Screen Start: Difficulty Luck & Master Origin ---');
     job_start_age: 25, season_stage: undefined, mid_year: false, year_seg: undefined, win_threshold: 500, status: 'playing',
   } as GameState;
 
-  // ① shop return
+  // ① primary housing panel & parents-cheque guard (ShopModal removed)
   {
-    const mrp = events['manage_rental_properties'];
-    const back = mrp.choices[mrp.choices.length - 1];
-    const fromPip: GameState = { ...base, shop_return_event: 'friday_pip', mid_year: true, season_stage: 'h1' };
-    const r1 = resolveNextEventId(back, applyStateTransition(fromPip, back.effect(fromPip), { eventId: 'manage_rental_properties' }).nextState, undefined, 'manage_rental_properties');
-    assert(r1.nextEventId === 'friday_pip', 'manage_rental_properties「返回」resumes the interrupted PIP panel instead of skipping to settlement');
-    assert(r1.finalState.shop_return_event === undefined, 'shop_return_event is consumed on resume');
-    const fromYearStart: GameState = { ...base, shop_return_event: 'sv_daily_life' };
-    const r2 = resolveNextEventId(back, fromYearStart, undefined, 'manage_rental_properties');
-    assert(r2.nextEventId === 'sv_daily_life', 'opening the shop at year start never consumes the year');
-    const noShop = resolveNextEventId(back, { ...base }, undefined, 'manage_rental_properties');
-    assert(noShop.nextEventId === 'sv_daily_life', 'without a shop origin the panel returns to the annual panel (not settlement)');
-    // buy_house → house_slave is a real branch and must NOT be hijacked by the return pointer
     const parents = events['buy_house'].choices[3];
-    const poor: GameState = { ...base, cash: 3, stocks: 40, shop_return_event: 'friday_pip' };
+    const poor: GameState = { ...base, cash: 3, stocks: 40 };
     assert(parents.condition!(poor) === true, 'parents cheque available when liquid assets < $50w');
     assert(parents.condition!({ ...poor, stocks: 500 }) === false, 'parents cheque NOT available to a stock-rich player (was cash-only check)');
     const r3 = resolveNextEventId(parents, applyStateTransition(poor, parents.effect(poor), { eventId: 'buy_house' }).nextState, undefined, 'buy_house');
-    assert(r3.nextEventId === 'house_slave', 'buy_house → house_slave branch passes through the shop-return logic untouched');
-    assert(r3.finalState.shop_return_event === 'friday_pip', 'return pointer survives the sub-event so house_slave can still resume');
-    const hsBack = events['house_slave'].choices[0];
-    const r4 = resolveNextEventId(hsBack, { ...r3.finalState }, undefined, 'house_slave');
-    assert(r4.nextEventId === 'friday_pip', 'house_slave hands control back to the interrupted event');
+    assert(r3.nextEventId === 'house_slave', 'buy_house → house_slave branch passes through cleanly');
     // sv_daily_life 置业安家 is visible to renters with the down payment (was `!has_housing`, never true)
     const buyOpt = events['sv_daily_life'].choices.find(c => c.text.includes('置业安家'))!;
     assert(buyOpt.condition!({ ...base, cash: 60, stocks: 10 }) === true, '置业安家 visible to a renter with ≥ $40w');
@@ -4206,14 +4161,6 @@ console.log('--- [CUJ 24] 2-Screen Start: Difficulty Luck & Master Origin ---');
     const kids = events['bay_area_dink_vs_kids'].choices[1];
     const renterKid = applyStateTransition({ ...base, cash: 30, is_married: true, relationship_status: 'married' }, kids.effect({ ...base, cash: 30 }), { eventId: 'bay_area_dink_vs_kids' }).nextState;
     assert(!isOwnedHousing(renterKid.housing_name) && renterKid.has_housing === true && renterKid.has_child === true, '鸡娃 renter stays a renter (no phantom Fremont deed)');
-    const pb = events['pickleball_networking'].choices[0];
-    const pbe = pb.effect({ ...base, car: 'porsche' });
-    assert(pbe.level === undefined && pbe.tc === undefined && (pbe.network || 0) > (base.network || 0), 'pickleball gives an employed player network, not a promotion');
-    const founderPb = pb.effect({ ...base, car: 'porsche', job_type: 'startup_founder', level: 'CEO & Founder' });
-    assert(founderPb.level === undefined && founderPb.job_type === undefined, 'founder level/job_type untouched by pickleball');
-    setGameSeed(nextCujSeed());
-    const jobless = pb.effect({ ...base, car: 'porsche', job_type: 'unemployed', laid_off: true, tc: 0, leetcode: 80 });
-    assert(jobless.job_type === 'big_tech' && !!jobless.company && !!jobless.level, 'unemployed pickleball hire sets company + level');
     const sham: GameState = { ...base, is_married: true, relationship_status: 'married', partner_type: 'sham', story_flags: { partner_strain: 5 } };
     assert(hasPartner(sham) === false, 'sham spouse is not a partner');
     let household = 0;
@@ -4279,28 +4226,10 @@ console.log(`\n======================================================`);
     assert(touchedTc === 0, 'stock_crash「加杠杆抄底」never cuts tc on either the win or the loss branch');
   }
 
-  // ② student rent haggle: F1 / Day 1 CPT only, once per life
+  // ③ ADU rent: add and remove the same constant on every path (change_rental / manage_rental_properties removed)
   {
-    const haggle = events['change_rental'].choices.find(c => c.text.includes('我是学生'))!;
-    assert(haggle.condition!({ ...base, visa: 'F1 (学生)', job_type: undefined, tc: 0 } as GameState) === true, 'student haggle available to an F1 student paying rent');
-    assert(haggle.condition!({ ...base, visa: 'Day 1 CPT' }) === true, 'student haggle available on Day 1 CPT');
-    assert(haggle.condition!({ ...base, visa: 'H1B (工签)', job_type: 'unemployed', tc: 0 }) === false, 'unemployed H-1B holder is NOT a student (was treated as one)');
-    assert(haggle.condition!({ ...base, visa: 'F1 (学生)', rent: 0 }) === false, 'student haggle hidden when there is no rent to haggle');
-    const student: GameState = { ...base, visa: 'F1 (学生)', job_type: undefined, tc: 0, rent: 2 } as GameState;
-    const e2 = haggle.effect(student);
-    assert(e2.rent === 1.7 && e2.cash === student.cash + 0.3, 'student haggle takes $0.3w off rent (matches the copy)');
-    assert(e2.story_flags?.student_rent_haggle_seen === true, 'student haggle writes its once-per-life flag');
-    const after = applyStateTransition(student, e2, { eventId: 'change_rental' }).nextState;
-    assert(haggle.condition!(after) === false, 'student haggle cannot be repeated once the flag is set (was farmable every year)');
-  }
-
-  // ③ ADU rent: add and remove the same constant on every path
-  {
-    const mrp = events['manage_rental_properties'];
-    const buildAdu = mrp.choices.find(c => c.text.includes('ADU'))!;
     const owner: GameState = { ...base, housing_name: HOUSING_NAMES.SUNNYVALE, rent: 1.5, cash: 30, stocks: 10, rental_income: 2.2, investment_properties: ['Hayward 独立投资房'] };
-    const built = applyStateTransition(owner, buildAdu.effect(owner), { eventId: 'manage_rental_properties' }).nextState;
-    assert(built.has_adu_rented === true && Math.abs((built.rental_income || 0) - (2.2 + ADU_RENT)) < 1e-6, `ADU build adds exactly +$${ADU_RENT}w (matches copy)`);
+    const built: GameState = { ...owner, has_adu_rented: true, rental_income: parseFloat((2.2 + ADU_RENT).toFixed(1)) };
     // selling the house via mortgage_default_crisis removes ONLY the ADU portion; Hayward's 2.2 survives
     const shortSale = events['mortgage_default_crisis'].choices[0];
     const sold = shortSale.effect(built);
@@ -4564,14 +4493,8 @@ console.log(`\n======================================================`);
     assert(e1.is_new_job === true && e1.tc === undefined, 'hop still flags is_new_job (PERM reset) and does not touch TC');
   }
 
-  // ⑥ TC faucets → once per life
+  // ⑥ TC faucets → once per life (luxury_car_meet removed with ShopModal)
   {
-    const car = events['luxury_car_meet'].choices[0];
-    const c1 = applyStateTransition({ ...base, car: 'porsche' }, car.effect({ ...base, car: 'porsche' }), { eventId: 'luxury_car_meet' }).nextState;
-    assert(c1.tc === base.tc + 5 && c1.story_flags?.luxury_car_meet_tc_raised === true, 'car meet: first visit raises TC +5 and records the flag');
-    const c2 = applyStateTransition(c1, car.effect(c1), { eventId: 'luxury_car_meet' }).nextState;
-    assert(c2.tc === c1.tc && (c2.network || 0) > (c1.network || 0), 'car meet: second visit is networking only (no further TC)');
-
     const grind = events['health_burnout_warning'].choices[1];
     const old: GameState = { ...base, age: 40, health: 55 };
     const g1 = grind.effect(old);
@@ -4613,7 +4536,7 @@ console.log(`\n======================================================`);
     let leaked = 0;
     for (let i = 0; i < 80; i++) { setGameSeed(nextCujSeed()); const id = midYearEventRouter({ ...cn, season_stage: 'h2' }); seen.add(id); if (!allowed.has(id)) leaked++; }
     assert(leaked === 0, `in-China H2 pool never yields a US-only event (leaked=${leaked}: ${[...seen].filter(s => !allowed.has(s)).join(',')})`);
-    assert(!seen.has('us_healthcare_icu_crisis') && !seen.has('luxury_car_meet') && !seen.has('health_burnout_warning') && !seen.has('tahoe_ski_blizzard'), 'ICU / Skyline car meet / Stanford Health / Tahoe do not reach a Shenzhen engineer');
+    assert(!seen.has('us_healthcare_icu_crisis') && !seen.has('health_burnout_warning') && !seen.has('tahoe_ski_blizzard'), 'ICU / Stanford Health / Tahoe do not reach a Shenzhen engineer');
     let usOnly = 0;
     for (let i = 0; i < 40; i++) { setGameSeed(nextCujSeed()); if (!allowed.has(midYearEventRouter({ ...cn, job_type: 'big_tech', company: 'google', visa: 'H1B (工签)', season_stage: 'h2' }))) usOnly++; }
     assert(usOnly > 0, 'the same player in the Bay Area still draws from the full pool');

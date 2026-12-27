@@ -23,14 +23,7 @@ import type { Choice } from './src/types';
 //     real app through the Shop UI (ShopModal → onBuy / onTriggerEvent). Not bugs; the sim just
 //     doesn't click the shop. audit_all_flows already treats the rental ones as explicit roots.
 // ---------------------------------------------------------------------------------------------
-const ALLOW_UI_OR_ASSET: Record<string, string> = {
-  change_rental: 'ShopModal onTriggerEvent (换租按钮) — UI 触发,不在事件图内',
-  manage_rental_properties: 'ShopModal onTriggerEvent (管理出租房) — UI 触发,不在事件图内',
-  san_francisco_car_window_smash: '需拥有车辆;车只能在 ShopModal 购买 (UI),纯事件图模拟不会买车',
-  tesla_fsd_unsupervised_scare: '需 model_y/cybertruck;车为 ShopModal 购买 (UI)',
-  luxury_car_meet: '需 porsche/cybertruck;豪车为 ShopModal 购买 (UI)',
-  luxury_car_vandalism_towing: '需 porsche/cybertruck;豪车为 ShopModal 购买 (UI)',
-};
+const ALLOW_UI_OR_ASSET: Record<string, string> = {};
 
 // ---------------------------------------------------------------------------------------------
 // (2) KNOWN DEAD — genuine runtime-unreachable BUGS this audit uncovered, tracked for a fix.

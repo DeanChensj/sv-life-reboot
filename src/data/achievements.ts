@@ -32,16 +32,8 @@ export const ACHIEVEMENTS: Achievement[] = [
     title: '湾区大地主',
     icon: 'house',
     category: 'wealth',
-    description: '在湾区手握 Atherton/Sunnyvale/Fremont 等多套房产，靠收租即可财务自由！',
-    hint: '暗号：拥有自住房或投资房，且产生被动租金收益。'
-  },
-  {
-    id: 'passive_cashflow_king',
-    title: '现金流之王 (躺平收租)',
-    icon: 'crown',
-    category: 'wealth',
-    description: '购置 Sunnyvale 4-Plex 公寓楼或多套投资房，年租金被动现金流达到 $10w+/年！',
-    hint: '暗号：年房产出租被动净现金流达到 $10.0w/年以上。'
+    description: '在湾区拥有自住房并开辟 ADU 出租，稳健获取被动租金现金流！',
+    hint: '暗号：拥有自住房并出租 ADU 获取被动租金。'
   },
   {
     id: 'boba_power_couple',
@@ -180,14 +172,6 @@ export const ACHIEVEMENTS: Achievement[] = [
     hint: '暗号：年度考评获得 EE 评级或持【卷王之王】特质晋升 Staff+。'
   },
   {
-    id: 'cats_and_dogs',
-    title: '湾区猫狗双全',
-    icon: 'heart',
-    category: 'fun',
-    description: '后院同时拥有猫咪和狗狗，达成湾区中产居家幸福感天花板！',
-    hint: '暗号：同时领养猫咪与狗狗。'
-  },
-  {
     id: 'icc_survivor',
     title: 'ICC 绝地求生',
     icon: 'award',
@@ -264,16 +248,9 @@ export function checkAndUnlockAchievements(state: GameState): string[] {
     if (unlockAchievement('vancouver_l1_chill')) newlyUnlocked.push('vancouver_l1_chill');
   }
 
-  // Landlord achievements require ACTUAL passive rental income, matching their
-  // hint text — not merely owning a house / having high net worth (bay_area_landlord)
-  // or merely owning the 4-Plex while it sits vacant (passive_cashflow_king).
-  if (state.has_housing || (state.rental_income || 0) > 0 || (state.investment_properties || []).length > 0) {
-    if ((state.rental_income || 0) >= 2.0 && state.has_housing) {
-      if (unlockAchievement('bay_area_landlord')) newlyUnlocked.push('bay_area_landlord');
-    }
-    if ((state.rental_income || 0) >= 10.0) {
-      if (unlockAchievement('passive_cashflow_king')) newlyUnlocked.push('passive_cashflow_king');
-    }
+  // Landlord achievement requires ACTUAL passive rental income (e.g. ADU rented from home).
+  if (state.has_housing && (state.rental_income || 0) >= 1.2) {
+    if (unlockAchievement('bay_area_landlord')) newlyUnlocked.push('bay_area_landlord');
   }
 
   // "大厂双职工" couple: married to a fellow big-tech engineer (structural check,
@@ -349,10 +326,6 @@ export function checkAndUnlockAchievements(state: GameState): string[] {
 
   if (state.story_flags?.last_perf_rating === 'EE') {
     if (unlockAchievement('grind_god')) newlyUnlocked.push('grind_god');
-  }
-
-  if (state.has_cat && state.has_dog) {
-    if (unlockAchievement('cats_and_dogs')) newlyUnlocked.push('cats_and_dogs');
   }
 
   if (state.company && state.company !== 'icc' && !state.laid_off && state.job_type !== 'unemployed' && state.story_flags?.icc_hired) {

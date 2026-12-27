@@ -1,7 +1,7 @@
 import type { GameEvent, GameState } from '../../types';
 import { getLevelScaledTC, midYearEventRouter, h1ToH2Router, afterCareerAction, gameRandom, deductAssets } from './helpers';
 import { getTCBreakdown } from '../../utils/gameStateSelectors';
-import { isOwnedHousing, HOUSING_NAMES, VISA_STATUS, ADU_RENTAL_INCOME, getInvestmentPropertyProfile } from '../../constants/gameConstants';
+import { isOwnedHousing, HOUSING_NAMES, ADU_RENTAL_INCOME, getInvestmentPropertyProfile } from '../../constants/gameConstants';
 
 // 置业/换租是资产配置操作,不该吞掉当年的职场主行动 (#2)。完成后回到玩家对应的年度面板
 // (founder/trader 回各自策略枢纽, 其余回 sv_daily_life),让玩家当年仍可选择工作重心;
@@ -31,66 +31,6 @@ export const housingFinanceEvents: Record<string, GameEvent> = {
         text: '【挂壁客厅隔间】极致压低开销狂攒首付，终极省钱 (年租金 $1w)',
         effect: (s) => ({ rent: 1, charm: s.charm - 2, health: s.health - 15, has_housing: true, housing_name: HOUSING_NAMES.LIVING_ROOM_SCREEN, message: '你睡在客厅，用帘子隔开。每天被室友做饭吵醒，毫无隐私，连相亲都不敢带人回家。' }),
         nextEventId: (s) => afterCareerAction(s)
-      }
-    ]
-  },
-
-  'change_rental': {
-    id: 'change_rental',
-    title: '【换房搬家】重新挑选湾区租房',
-    description: '身价与年薪变了，是时候调整你的固定住房开支与居住体验了。',
-    choices: [
-      {
-        text: '【升级豪华 1B1B】泳池健身房与全职门卫，提振社交生活 (年租金 $4w)',
-        costBadge: '年租金 $4w',
-        reqBadge: '需现金 >= $4w 或 TC >= $18w',
-        condition: (s) => s.cash >= 4 || s.tc >= 18,
-        effect: (s) => ({ rent: 4, charm: Math.min(s.max_charm ?? 25, s.charm + 3), health: Math.min(100, s.health + 15), housing_name: HOUSING_NAMES.SAN_JOSE_LUXURY, last_housing_action_year: s.year, message: '你搬进了带无边泳池的高级公寓！生活质量飙升！' }),
-        nextEventId: returnToAnnualPanel
-      },
-      {
-        text: '【合租标准 2B2B】性价比极高的湾区中产标准 (年租金 $2w)',
-        effect: (s) => ({ rent: 2, housing_name: HOUSING_NAMES.CUPERTINO_SHARED, last_housing_action_year: s.year, message: '你搬进了 Cupertino 经典的双主卧合租公寓，省钱又方便。' }),
-        nextEventId: returnToAnnualPanel
-      },
-      {
-        text: '【降级挂壁客厅隔间】极致压低开销狂攒首付/防破产 (年租金 $1w)',
-        effect: (s) => ({ rent: 1, charm: Math.max(0, s.charm - 2), health: Math.max(0, s.health - 10), housing_name: HOUSING_NAMES.LIVING_ROOM_SCREEN, last_housing_action_year: s.year, message: '你搬回了客厅屏风隔间，将每年固定的房租开销砍到了极致。' }),
-        nextEventId: returnToAnnualPanel
-      },
-      {
-        text: '【终极挂壁睡车顶】连夜退租！搬进特斯拉/露营车里睡车顶 (房租归零 $0/年)',
-        reqBadge: '需拥有座驾',
-        condition: (s) => !!(s.car && s.car !== 'none'),
-        effect: (s) => ({ rent: 0, housing_name: HOUSING_NAMES.TESLA_ROOF, health: Math.max(0, s.health - 15), last_housing_action_year: s.year, message: '你把睡袋卡式炉扔进车后备箱，正式开启硬核湾区车顶睡袋生活！房租彻底归零！' }),
-        nextEventId: returnToAnnualPanel
-      },
-      {
-        text: '【我是学生，可以少算点吗？】向华人房东亮出学生身份砍价',
-        reqBadge: '限 F-1 / Day 1 CPT (限 1 次)',
-        // Only real students (F1 / Day 1 CPT) qualify — being unemployed / jobless is NOT
-        // being a student. The landlord's sympathy is a one-off: gate via story flag
-        // (written below, read here) so it can't be farmed every year.
-        condition: (s) => (s.rent || 0) > 0
-          && (s.visa === VISA_STATUS.F1 || s.visa === VISA_STATUS.CPT)
-          && !s.story_flags?.student_rent_haggle_seen,
-        effect: (s) => {
-          const newRent = Math.max(0.5, parseFloat(((s.rent || 2) - 0.3).toFixed(1)));
-          return {
-            rent: newRent,
-            cash: s.cash + 0.3,
-            charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 2),
-            last_housing_action_year: s.year,
-            story_flags: { ...(s.story_flags || {}), student_rent_haggle_seen: true },
-            message: '【留学生专属同情】房东叹了口气：“看在当年我也是留学生熬过来的份上，今年每月给你免 $200 房租！” 经典学生砍价大获全胜！',
-          };
-        },
-        nextEventId: returnToAnnualPanel
-      },
-      {
-        text: '【维持现状不搬家】目前的房子住得挺好，暂不搬家',
-        effect: (s) => ({ last_housing_action_year: s.year, message: '你打消了搬家念头。' }),
-        nextEventId: returnToAnnualPanel
       }
     ]
   },
@@ -184,71 +124,8 @@ export const housingFinanceEvents: Record<string, GameEvent> = {
         condition: (s) => (s.cash + (s.stocks || 0)) >= 100 && s.job_type !== 'startup_founder',
         // Selling ADDS home equity (was subtracting $50w while keeping the house).
         // Actually liquidate the home and start the FOUNDER path (not the employee event).
-        effect: (s) => ({ cash: s.cash + (s.parents_helped_house ? 0 : 35), has_housing: false, housing_name: HOUSING_NAMES.NORMAL_SHARED, rent: 2, has_adu_rented: false, rental_income: s.has_adu_rented ? Math.max(0, parseFloat(((s.rental_income || 0) - ADU_RENTAL_INCOME).toFixed(1))) : (s.rental_income || 0), job_type: 'startup_founder', founder_stage: 'pre_seed', company_valuation: 180, tc: 6, level: undefined, company: undefined, shop_return_event: undefined, message: '你受够了温水煮青蛙，卖了房子套现，拿着这笔启动资金投身创业大潮，成为了一名硅谷 Founder！' }),
+        effect: (s) => ({ cash: s.cash + (s.parents_helped_house ? 0 : 35), has_housing: false, housing_name: HOUSING_NAMES.NORMAL_SHARED, rent: 2, has_adu_rented: false, rental_income: s.has_adu_rented ? Math.max(0, parseFloat(((s.rental_income || 0) - ADU_RENTAL_INCOME).toFixed(1))) : (s.rental_income || 0), job_type: 'startup_founder', founder_stage: 'pre_seed', company_valuation: 180, tc: 6, level: undefined, company: undefined, message: '你受够了温水煮青蛙，卖了房子套现，拿着这笔启动资金投身创业大潮，成为了一名硅谷 Founder！' }),
         nextEventId: 'founder_annual_strategy',
-      }
-    ]
-  },
-
-  'manage_rental_properties': {
-    id: 'manage_rental_properties',
-    title: '【房产帝国】投资房资产管理中心',
-    description: '在硅谷与全美优质学区配置投资性不动产，打造无惧科技裁员周期的终极被动现金流（Passive Rental Income）！',
-    imageUrl: 'images/house.jpg',
-    choices: [
-      {
-        text: '【自住房改造】搭建后院 ADU 独立套间并出租 (建造 $12w · 产生 +$1.2w/年 租金净流)',
-        costBadge: '建造 $12w',
-        condition: (s) => s.has_housing && !s.has_adu_rented && (s.cash + (s.stocks || 0)) >= 12 && isOwnedHousing(s.housing_name),
-        effect: (s) => ({
-          ...deductAssets(s, 12),
-          has_adu_rented: true,
-          rental_income: parseFloat(((s.rental_income || 0) + ADU_RENTAL_INCOME).toFixed(1)),
-          message: '【ADU 改造完成】你砸下 $12w 在后院建起一套带独立卫浴的预制 ADU（含设计、许可与施工），挂在 Zillow 上第一天就被隔壁大厂实习生秒签！每年稳定产生 +$1.2w 净租金流！'
-        }),
-        nextEventId: returnToAnnualPanel,
-      },
-      {
-        text: '【外州远程投资】购入 Austin/Seattle 精装独栋别墅 (首付 $25w · 产生 +$1.2w/年 租金净流)',
-        costBadge: '首付 $25w',
-        condition: (s) => (s.cash + (s.stocks || 0)) >= 25 && !(s.investment_properties || []).includes('Austin 远程独栋屋'),
-        effect: (s) => ({
-          ...deductAssets(s, 25),
-          rental_income: (s.rental_income || 0) + 1.2,
-          investment_properties: [...(s.investment_properties || []), 'Austin 远程独栋屋'],
-          message: '【外州资产配置】借助全美远程物业托管，你在德州 Austin 核心科技园区拿下了一套独栋屋，租给 Tesla/Apple 工程师，每年被动落袋 +$1.2w 纯现金流！'
-        }),
-        nextEventId: returnToAnnualPanel,
-      },
-      {
-        text: '【湾区核心投资】购入东湾 Hayward/Fremont 独栋出租房 (首付 $45w · 产生 +$2.2w/年 租金净流)',
-        costBadge: '首付 $45w',
-        condition: (s) => (s.cash + (s.stocks || 0)) >= 45 && !(s.investment_properties || []).includes('Hayward 独立投资房'),
-        effect: (s) => ({
-          ...deductAssets(s, 45),
-          rental_income: (s.rental_income || 0) + 2.2,
-          investment_properties: [...(s.investment_properties || []), 'Hayward 独立投资房'],
-          message: '【湾区核心资产】拿下东湾优质通勤独立屋！坐收湾区刚需码农家庭租金，每年稳健产生 +$2.2w 租金现金流！'
-        }),
-        nextEventId: returnToAnnualPanel,
-      },
-      {
-        text: '【大地主终极资产】全款/杠杆拿下 Sunnyvale 4-Plex 核心多户公寓楼 (首付 $120w · 产生 +$6.0w/年 巨额租金)',
-        costBadge: '首付 $120w',
-        condition: (s) => (s.cash + (s.stocks || 0)) >= 120 && !(s.investment_properties || []).includes(HOUSING_NAMES.SUNNYVALE_4PLEX),
-        effect: (s) => ({
-          ...deductAssets(s, 120),
-          rental_income: (s.rental_income || 0) + 6.0,
-          investment_properties: [...(s.investment_properties || []), HOUSING_NAMES.SUNNYVALE_4PLEX],
-          charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 5),
-          message: '【加州大地主登顶】你拿下了 Sunnyvale 黄金地段 4 套相连的公寓楼！光靠收租每年就能躺赚 +$6.0w 净现金流，彻底告别打工内卷！'
-        }),
-        nextEventId: returnToAnnualPanel,
-      },
-      {
-        text: '【返回日常行动面板】暂不进行房产管理，返回日常行动',
-        effect: () => ({ message: '你审视了名下的资产组合与租金收益，决定稳健经营现金流。' }),
-        nextEventId: returnToAnnualPanel,
       }
     ]
   },
@@ -277,6 +154,19 @@ export const housingFinanceEvents: Record<string, GameEvent> = {
           luck: Math.min(99, (s.luck || 20) + 5),
           story_flags: { ...(s.story_flags || {}), housewarming_done: true },
           message: '爆款文章收割了上千点赞！你成为了小红书湾区家居/房产圈的顶流 Blogger！'
+        }),
+        nextEventId: 'sv_year_end_settlement'
+      },
+      {
+        text: `【顺手改造后院 ADU 出租】趁装修队还在，花 $12w 搭建独立套间出租给实习生 (+$${ADU_RENTAL_INCOME.toFixed(1)}w/年 租金)`,
+        costBadge: '建造 $12w',
+        condition: (s) => !s.has_adu_rented && (s.cash + (s.stocks || 0)) >= 12,
+        effect: (s) => ({
+          ...deductAssets(s, 12),
+          has_adu_rented: true,
+          rental_income: parseFloat(((s.rental_income || 0) + ADU_RENTAL_INCOME).toFixed(1)),
+          story_flags: { ...(s.story_flags || {}), housewarming_done: true },
+          message: `【ADU 改造完成】趁着乔迁装修队没撤场，你砸下 $12w 顺手在后院搭起带独立卫浴的预制 ADU，挂牌当天就被隔壁大厂实习生秒签！每年稳定躺收 +$${ADU_RENTAL_INCOME.toFixed(1)}w 被动租金！`
         }),
         nextEventId: 'sv_year_end_settlement'
       }

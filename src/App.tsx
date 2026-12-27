@@ -17,10 +17,9 @@ import { YearEndSummaryBanner, type YearEndSnapshot } from './components/YearEnd
 // Lazy loaded heavy modals for optimized code splitting
 const WarReportModal = lazy(() => import('./components/WarReportModal').then(m => ({ default: m.WarReportModal })));
 const AchievementCodexModal = lazy(() => import('./components/AchievementCodexModal').then(m => ({ default: m.AchievementCodexModal })));
-const ShopModal = lazy(() => import('./components/ShopModal').then(m => ({ default: m.ShopModal })));
-const WelcomeModal = lazy(() => import('./components/WelcomeModal').then(m => ({ default: m.WelcomeModal })));
 const CareerTimelineModal = lazy(() => import('./components/CareerTimelineModal').then(m => ({ default: m.CareerTimelineModal })));
 
+const WelcomeModal = lazy(() => import('./components/WelcomeModal').then(m => ({ default: m.WelcomeModal })));
 import { STORAGE_KEYS, isOwnedHousing, getFireNetWorth } from './constants/gameConstants';
 
 const loadInitialGameData = (): {
@@ -87,10 +86,7 @@ export default function App() {
   const [showAchievementCodex, setShowAchievementCodex] = useState<boolean>(false);
   const [showCareerTimeline, setShowCareerTimeline] = useState<boolean>(false);
   const [timelineInitialTab, setTimelineInitialTab] = useState<'timeline' | 'chart' | 'summary'>('chart');
-  const [isShopOpen, setIsShopOpen] = useState<boolean>(false);
-  const [hasOpenedShop, setHasOpenedShop] = useState<boolean>(initialGameData.hasOpenedShop);
   const [achievementToast, setAchievementToast] = useState<string | null>(null);
-  const [hasUnlockedShopToast, setHasUnlockedShopToast] = useState<boolean>(initialGameData.hasUnlockedShopToast);
   const [hasSeenBuyHouseToast, setHasSeenBuyHouseToast] = useState<boolean>(initialGameData.hasSeenBuyHouseToast);
   const [isMuted, setIsMuted] = useState<boolean>(sound.getIsMuted());
   const [isCoolingDown, setIsCoolingDown] = useState<boolean>(false);
@@ -158,9 +154,7 @@ export default function App() {
         savedAt: Date.now(),
         gameState: trimmedState,
         currentEventId,
-        hasUnlockedShopToast,
         hasSeenBuyHouseToast,
-        hasOpenedShop,
         // Where the RNG stream currently is. Persisting only the seed rewound the stream to
         // offset 0 on every reload, so reloading replayed the same upcoming rolls (save-scum).
         rngState: getPRNGState(),
@@ -190,7 +184,7 @@ export default function App() {
       window.removeEventListener('pagehide', flush);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [gameState, currentEventId, hasUnlockedShopToast, hasSeenBuyHouseToast, hasOpenedShop]);
+  }, [gameState, currentEventId, hasSeenBuyHouseToast]);
 
   // One-time notice if the previous save was corrupt: we backed it up to `.bak`
   // and recovered to a fresh game instead of silently discarding progress.
@@ -205,12 +199,6 @@ export default function App() {
     setIsMuted(sound.toggleMute());
   };
 
-  const handleOpenShop = () => {
-    setIsMobileStatsOpen(false);
-    setIsShopOpen(true);
-    setHasOpenedShop(true);
-  };
-
   const handleOpenCodex = () => {
     setIsMobileStatsOpen(false);
     setShowAchievementCodex(true);
@@ -222,14 +210,6 @@ export default function App() {
     setShowCareerTimeline(true);
   };
 
-  useEffect(() => {
-    if (gameState.job_type !== undefined && !hasUnlockedShopToast) {
-      setHasUnlockedShopToast(true);
-      sound.play('achievement');
-      showToast('[商城解锁] 恭喜步入职场！点右上角 [S] 商城:买房 / 换租改善居住 / 理疗回血 / 买车都在这里，别忽略了！', 6000);
-    }
-  }, [gameState.job_type, hasUnlockedShopToast]);
-
   // 置业教育:总资产首次够首付($40w)且尚未买房时,提示一次去哪买房(避免"钱够了却找不到入口")。
   useEffect(() => {
     const totalAssets = (gameState.cash || 0) + (gameState.stocks || 0);
@@ -238,7 +218,7 @@ export default function App() {
     if (isPlaying && totalAssets >= 40 && !owned && !hasSeenBuyHouseToast) {
       setHasSeenBuyHouseToast(true);
       sound.play('achievement');
-      showToast('[置业提醒] 首付已够 ($40w+)！可在年度面板选『置业安家』，或点右上角 [S] 商城参与抢房大战上车！', 6000);
+      showToast('[置业提醒] 首付已够 ($40w+)！可在年度面板选择『置业安家』参与抢房大战上车！', 6000);
     }
   }, [gameState.cash, gameState.stocks, gameState.housing_name, gameState.status, hasSeenBuyHouseToast]);
 
@@ -285,10 +265,9 @@ export default function App() {
       const target = e.target as HTMLElement;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
 
-      if (showWelcome || showWarReport || showAchievementCodex || showCareerTimeline || isShopOpen || isMobileStatsOpen) {
+      if (showWelcome || showWarReport || showAchievementCodex || showCareerTimeline || isMobileStatsOpen) {
         if (e.key === 'Escape') {
           if (isMobileStatsOpen) setIsMobileStatsOpen(false);
-          else if (isShopOpen) setIsShopOpen(false);
           else if (showAchievementCodex) setShowAchievementCodex(false);
           else if (showCareerTimeline) setShowCareerTimeline(false);
           else if (showWarReport) setShowWarReport(false);
@@ -319,14 +298,6 @@ export default function App() {
               handleChoice(targetChoice);
             }
           }
-        }
-        return;
-      }
-
-      if (e.key.toLowerCase() === 's') {
-        if (gameState.job_type !== undefined) {
-          e.preventDefault();
-          handleOpenShop();
         }
         return;
       }
@@ -363,7 +334,6 @@ export default function App() {
     showWarReport,
     showAchievementCodex,
     showCareerTimeline,
-    isShopOpen,
     isMobileStatsOpen,
   ]);
 
@@ -691,9 +661,7 @@ export default function App() {
     setShowCareerTimeline(false);
     setLastYearSummary(null);
     setTurnSeq(0);
-    setHasUnlockedShopToast(false);
     setHasSeenBuyHouseToast(false);
-    setHasOpenedShop(false);
   };
 
   const getImgSrc = (url: string) => {
@@ -745,120 +713,22 @@ export default function App() {
               onClose={() => setShowCareerTimeline(false)}
             />
           )}
-
-          {/* Shop Modal */}
-          {isShopOpen && (
-            <ShopModal 
-              gameState={gameState}
-              onClose={() => setIsShopOpen(false)}
-              onTriggerEvent={(eventId) => {
-                // Remember where we came from. The housing panels (buy_house / change_rental /
-                // manage_rental_properties / house_slave) hand control back to this event via
-                // resolveNextEventId, so opening the shop during a PIP / layoff / margin-call
-                // panel — or at the start of the year — can never skip that event.
-                if (currentEventId !== eventId) {
-                  setGameState(prev => ({ ...prev, shop_return_event: currentEventId }));
-                }
-                setCurrentEventId(eventId);
-              }}
-              onBuy={(effect, msg) => {
-                // Compute the transition OUTSIDE the state updater so the updater
-                // stays pure (React can invoke updaters twice under StrictMode /
-                // concurrent rendering). Commit state and event id together, the
-                // same way handleChoice does.
-                const transition = applyStateTransition(gameState, effect, {
-                  source: 'shop',
-                  customMessage: msg,
-                });
-                const nextState = transition.nextState;
-                
-                const prevNet = (gameState.cash || 0) + (gameState.stocks || 0);
-                const newNet = (nextState.cash || 0) + (nextState.stocks || 0);
-                const netDelta = newNet - prevNet;
-                const pills: DopaminePill[] = [];
-
-                if (netDelta <= -1.0) {
-                  pills.push({
-                    id: `shop-cost-${Date.now()}`,
-                    text: `- $${Math.abs(netDelta).toFixed(1)}w 资产支出`,
-                    subtext: msg.length > 22 ? msg.slice(0, 22) + '...' : msg,
-                    type: 'cash_down',
-                    icon: '🛍️',
-                    color: 'text-amber-300',
-                    bgColor: 'bg-amber-950/95',
-                    borderColor: 'border-amber-500/50 shadow-amber-500/20'
-                  });
-                }
-                if ((nextState.rental_income || 0) > (gameState.rental_income || 0)) {
-                  const rentDelta = (nextState.rental_income || 0) - (gameState.rental_income || 0);
-                  pills.push({
-                    id: `shop-rent-${Date.now()}`,
-                    text: `+ $${rentDelta.toFixed(1)}w/年 被动租金现金流`,
-                    subtext: '不动产配置收益',
-                    type: 'special',
-                    icon: '🏡',
-                    color: 'text-emerald-300',
-                    bgColor: 'bg-emerald-950/95',
-                    borderColor: 'border-emerald-500/50 shadow-emerald-500/20'
-                  });
-                }
-                if (nextState.car && nextState.car !== gameState.car && nextState.car !== 'none') {
-                  pills.push({
-                    id: `shop-car-${Date.now()}`,
-                    text: `喜提 ${nextState.car === 'porsche' ? '保时捷 911' : nextState.car === 'cybertruck' ? '赛博皮卡' : '特斯拉'}`,
-                    subtext: '名车座驾配置成功',
-                    type: 'special',
-                    icon: '🏎️',
-                    color: 'text-purple-300',
-                    bgColor: 'bg-purple-950/95',
-                    borderColor: 'border-purple-500/50 shadow-purple-500/20'
-                  });
-                }
-
-                const isHousePurchase = Boolean(nextState.housing_name && nextState.housing_name !== gameState.housing_name && (nextState.housing_name.includes('独立屋') || nextState.housing_name.includes('豪宅')));
-                triggerDopamineFeedback(pills, isHousePurchase ? 'gold_celebration' : 'none');
-
-                setGameState(nextState);
-                if (transition.targetEventId) {
-                  setCurrentEventId(transition.targetEventId);
-                }
-                sound.play('coin');
-                setIsShopOpen(false);
-              }}
-            />
-          )}
         </Suspense>
       </ErrorBoundary>
 
       {/* Unlock Notification Toast */}
       {achievementToast && (
-        <div className={`fixed top-5 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl shadow-2xl backdrop-blur-xl flex items-center gap-3 animate-in fade-in slide-in-from-top-4 duration-300 font-bold text-sm border ${
-          achievementToast.includes('商城')
-            ? 'bg-gradient-to-r from-amber-950/95 via-emerald-950/95 to-zinc-900/95 border-amber-500/50 text-amber-200 shadow-amber-500/10'
-            : 'bg-gradient-to-r from-purple-900/90 via-indigo-900/90 to-zinc-900/90 border-purple-500/50 text-purple-200'
-        }`}>
+        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-2xl shadow-2xl backdrop-blur-xl flex items-center gap-3 animate-in fade-in slide-in-from-top-4 duration-300 font-bold text-sm border bg-gradient-to-r from-purple-900/90 via-indigo-900/90 to-zinc-900/90 border-purple-500/50 text-purple-200">
           <span>{achievementToast}</span>
-          {achievementToast.includes('商城') ? (
-            <button
-              onClick={() => {
-                handleOpenShop();
-                setAchievementToast(null);
-              }}
-              className="text-xs text-amber-300 hover:text-white underline font-mono cursor-pointer shrink-0"
-            >
-              查看商城
-            </button>
-          ) : (
-            <button
-              onClick={() => {
-                setShowAchievementCodex(true);
-                setAchievementToast(null);
-              }}
-              className="text-xs text-purple-300 hover:text-white underline font-mono cursor-pointer shrink-0"
-            >
-              查看图鉴
-            </button>
-          )}
+          <button
+            onClick={() => {
+              setShowAchievementCodex(true);
+              setAchievementToast(null);
+            }}
+            className="text-xs text-purple-300 hover:text-white underline font-mono cursor-pointer shrink-0"
+          >
+            查看图鉴
+          </button>
         </div>
       )}
 
@@ -963,17 +833,6 @@ export default function App() {
               )}
             </button>
 
-            {/* Shop Mobile Button */}
-            {gameState.job_type !== undefined && (
-              <button
-                onClick={handleOpenShop}
-                className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1"
-              >
-                <svg className="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-                <span>商城</span>
-              </button>
-            )}
-
             {/* Achievement Codex Mobile Button */}
             <button
               onClick={handleOpenCodex}
@@ -1014,11 +873,9 @@ export default function App() {
             gameState={gameState} 
             currentEventId={currentEventId} 
             onOpenCodex={handleOpenCodex} 
-            onOpenShop={handleOpenShop}
             onOpenTimeline={handleOpenTimeline}
             onToggleSound={handleToggleSound} 
             isMuted={isMuted} 
-            hasOpenedShop={hasOpenedShop}
           />
         </div>
       )}
@@ -1032,11 +889,9 @@ export default function App() {
               gameState={gameState} 
               currentEventId={currentEventId} 
               onOpenCodex={handleOpenCodex} 
-              onOpenShop={handleOpenShop}
               onOpenTimeline={handleOpenTimeline}
               onToggleSound={handleToggleSound} 
               isMuted={isMuted} 
-              hasOpenedShop={hasOpenedShop}
             />
           </div>
 
@@ -1265,24 +1120,6 @@ export default function App() {
                           <div>
                             <div className="font-bold text-emerald-300 text-sm">【Atherton 征服者】</div>
                             <div className="text-xs text-zinc-400 mt-0.5">积攒重金，成功跨越硅谷阶级门槛</div>
-                          </div>
-                        </div>
-                      )}
-                      {gameState.car === 'cybertruck' && (
-                        <div className="bg-gradient-to-r from-cyan-500/15 via-zinc-900 to-zinc-900 border border-cyan-500/40 p-4 rounded-2xl flex items-center gap-3.5 shadow-[0_0_15px_rgba(34,211,238,0.15)]">
-                          <span className="font-mono text-xs font-black px-2.5 py-1 rounded-lg bg-cyan-400 text-zinc-950 shadow-md uppercase tracking-wider">SR</span>
-                          <div>
-                            <div className="font-bold text-cyan-300 text-sm">【赛博朋克硬核族】</div>
-                            <div className="text-xs text-zinc-400 mt-0.5">驾驶多边形皮卡征服 237 号公路</div>
-                          </div>
-                        </div>
-                      )}
-                      {gameState.car === 'porsche' && (
-                        <div className="bg-gradient-to-r from-purple-500/15 via-zinc-900 to-zinc-900 border border-purple-500/40 p-4 rounded-2xl flex items-center gap-3.5 shadow-[0_0_15px_rgba(192,132,252,0.15)]">
-                          <span className="font-mono text-xs font-black px-2.5 py-1 rounded-lg bg-purple-400 text-zinc-950 shadow-md uppercase tracking-wider">SR</span>
-                          <div>
-                            <div className="font-bold text-purple-300 text-sm">【脱离民工车鄙视链】</div>
-                            <div className="text-xs text-zinc-400 mt-0.5">告别街车 Model Y，开上保时捷震撼全场</div>
                           </div>
                         </div>
                       )}

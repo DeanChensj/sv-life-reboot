@@ -794,14 +794,6 @@ export const midYearEventRouter = (s: GameState): string => {
     }
   }
 
-  if (s.car && s.car !== 'none') {
-    lifeEvents.push('san_francisco_car_window_smash');
-  }
-
-  if (s.car === 'model_y' || s.car === 'cybertruck') {
-      lifeEvents.push('tesla_fsd_unsupervised_scare');
-  }
-
   if (isCorporate) {
       lifeEvents.push('overemployed', 'blind_team_tea', 'zoom_camera_off_leetcode', 'team_offsite', 'vibe_coding_craze', 'ai_wrapper_startup');
       // ai_agent_startup is oncePerLife — gate injection so the +$15w seed can't re-fire.
@@ -864,10 +856,6 @@ export const midYearEventRouter = (s: GameState): string => {
   // 使其「介于年度与偶发之间」,而非每年刷屏。
   if (s.visa !== '无' && s.age >= 24 && (!s.story_flags?.last_home_visit_year || (s.year - Number(s.story_flags.last_home_visit_year)) >= 3)) {
     lifeEvents.push('home_visit_family');
-  }
-
-  if (s.car === 'porsche' || s.car === 'cybertruck') {
-    lifeEvents.push('luxury_car_meet', 'luxury_car_vandalism_towing');
   }
 
   const isHomeowner = isOwnedHousing(s.housing_name);
@@ -971,11 +959,6 @@ export const afterCareerAction = (s: GameState): string =>
 // measured on a game nobody ships. Given the post-effect state (newState = transition.nextState)
 // and the transition's targetEventId, resolve the next event id + any season-stage mutation.
 // Behavior is byte-for-byte what App.tsx did inline (UI side effects like sound stay in App.tsx).
-// 商店 (ShopModal) 可随时打开的房产面板及其子事件;它们的「返回」落点要被 shop_return_event 接管。
-export const SHOP_FLOW_EVENTS = new Set(['buy_house', 'change_rental', 'manage_rental_properties', 'house_slave']);
-// 这些落点代表「房产操作做完了,回到正常节奏」—— 若是从商店进来的,就改回被中断的事件。
-const SHOP_FLOW_RETURN_TARGETS = new Set(['sv_daily_life', 'founder_annual_strategy', 'trader_annual_strategy', 'sv_year_end_settlement']);
-
 export function resolveNextEventId(
   choice: Pick<Choice, 'nextEventId'>,
   newState: GameState,
@@ -999,22 +982,6 @@ export function resolveNextEventId(
   }
   let nextId: string | undefined =
     typeof choice.nextEventId === 'function' ? choice.nextEventId(newState) : choice.nextEventId;
-
-  // 1.5 商店入口的房产面板 (置业/换租/房产管理 + 其子事件 house_slave) 结束后,必须回到打开商店
-  //     时被中断的事件 (App 在 onTriggerEvent 写入 shop_return_event)。否则「商店→管理房产→返回」
-  //     会把年初的年度动作、或 PIP/裁员/爆仓/断供等危机面板整个跳过 (万能跳过键,审计 R1)。
-  //     只拦截「回年度面板/结算」这类收束型落点;真正的分支 (如 buy_house→house_slave) 原样透传。
-  if (newState.shop_return_event && !!sourceEventId && SHOP_FLOW_EVENTS.has(sourceEventId)) {
-    const returnTo = newState.shop_return_event;
-    const cleared: GameState = { ...newState, shop_return_event: undefined };
-    if (nextId && SHOP_FLOW_RETURN_TARGETS.has(nextId) && returnTo !== sourceEventId) {
-      return { finalState: cleared, nextEventId: returnTo };
-    }
-    if (!(nextId && SHOP_FLOW_EVENTS.has(nextId))) {
-      // 走向了别的分支 (如卖房创业) —— 放弃回跳,但别让旧的返回点泄漏到后续回合。
-      newState = cleared;
-    }
-  }
 
   // 2. 年度季度事件机 (single source of truth for the H1→H2→settlement rhythm).
   //    一个在职年度应为:年度动作(sv_daily_life 的重心选择,可能带子枢纽 job_hop_market /

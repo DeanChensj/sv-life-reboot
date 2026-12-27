@@ -225,21 +225,6 @@ export const lifestyleEvents: Record<string, GameEvent> = {
         nextEventId: 'sv_year_end_settlement',
       },
       {
-        text: '【豪车开局】开豪车直接闪婚 (单身直达结婚)',
-        reqBadge: '需保时捷/赛博皮卡座驾',
-        condition: (s) => (s.car === 'porsche' || s.car === 'cybertruck') && (s.relationship_status === 'single' || !s.relationship_status),
-        effect: (s) => {
-          return {
-            relationship_status: 'married',
-            partner_type: 'random',
-            is_married: true,
-            health: s.health - 15,
-            message: '【豪车闪婚】你开着豪车在半月湾兜风，出众的个人吸引力让你在短短几个月内就完成了相识、热恋和闪婚！'
-          };
-        },
-        nextEventId: 'sv_year_end_settlement',
-      },
-      {
         text: '【放弃交友】放弃交友，专心搞钱',
         condition: (s) => !s.is_married && s.relationship_status !== 'married',
         effect: (s) => ({ health: Math.min(100, s.health + 5), message: '觉得相亲太累，你回到家里躺着刷了一整天 YouTube，感到内心十分平静。' }),
@@ -543,41 +528,6 @@ export const lifestyleEvents: Record<string, GameEvent> = {
     title: '【球场社交】Pickleball 匹克球高端局',
     description: '最近湾区不流行高尔夫了，所有人都在打匹克球。你的朋友拉你去参加一个高端局，据说有很多投资人和大厂 Director。',
     choices: [
-      {
-        text: '【开 Cybertruck/保时捷轰鸣进场】载着顶级装备轰动全场 (需豪车)',
-        reqBadge: '豪车轰鸣加成',
-        condition: (s) => s.car === 'cybertruck' || s.car === 'porsche',
-        effect: (s) => {
-          const isUnemployed = s.job_type === 'unemployed' || s.laid_off;
-          const canLandJob = !isUnemployed || s.leetcode >= 45 || (s.network || 0) >= 30;
-          if (isUnemployed && !canLandJob) {
-            return {
-              charm: Math.min(s.max_charm ?? 25, s.charm + 5),
-              health: Math.min(100, s.health + 15),
-              message: '多边形皮卡/保时捷引擎轰鸣声吸引了全场眼光！有投资人给你推了独角兽面试，但你太久不练算法，白板编程没有通过面试。'
-            };
-          }
-          // Employed players get a networking win, NOT a free level-up (writing level:
-          // hopTargetLevel(s) promoted them for playing pickleball, and overwrote founder/
-          // trader levels — audit O17). Only the unemployed branch actually lands a job.
-          if (!isUnemployed) {
-            return {
-              network: Math.min(100, (s.network || 0) + 6),
-              charm: Math.min(s.max_charm ?? 25, s.charm + 5),
-              health: Math.min(100, s.health + 15),
-              message: '多边形皮卡/保时捷引擎轰鸣声吸引了全场眼光！一位科技基金合伙人主动拉你组队打双打，交换了联系方式并答应以后帮你引荐——人脉圈子扩大了！'
-            };
-          }
-          const hire = landBigTechJob(s, 22);
-          return {
-            ...hire,
-            charm: Math.min(s.max_charm ?? 25, s.charm + 5),
-            health: Math.min(100, s.health + 15),
-            message: `多边形皮卡/保时捷引擎轰鸣声吸引了全场眼光！一位科技基金合伙人引荐你去大厂 AI 团队，你扎实的算法基础顺利通过面试，空降高薪 Offer (定级 ${hire.level} · 年薪 ${hire.tc}w)！`
-          };
-        },
-        nextEventId: 'sv_year_end_settlement'
-      },
       {
         text: '【买顶级装备混圈】花 $1w 买全套顶级碳纤维装备混高端球局 (消耗 $1w)',
         condition: (s) => s.cash >= 1,
@@ -1041,127 +991,6 @@ export const lifestyleEvents: Record<string, GameEvent> = {
           charm: s.charm - 1,
           message: '你懒得理他，默默 AC 了一道 Hard 题。'
         }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
-  'luxury_car_meet': {
-    id: 'luxury_car_meet',
-    title: '【湾区豪车车友会】Skyline Blvd 跑山',
-    description: '作为保时捷/Cybertruck 豪车车主，你受邀参加了湾区 35 号公路 (Skyline Blvd) 的周末豪车车友会。',
-    choices: [
-      {
-        text: '【与高管投资人交流】和 VC / 大厂 Director 交流豪车心得与独角兽投资',
-        // Only raise TC if actually employed (middleware zeroes tc for unemployed,
-        // silently voiding the promised raise), and only ONCE per life — the car meet is a
-        // repeatable pool event, so an unconditional +5 TC was a permanent-TC faucet.
-        // Repeat visits are pure networking gains.
-        effect: (s) => {
-          const employed = !!s.job_type && s.job_type !== 'unemployed' && !s.laid_off;
-          const raise = employed && !s.story_flags?.luxury_car_meet_tc_raised;
-          return {
-            ...(raise ? { tc: s.tc + 5, story_flags: { ...(s.story_flags || {}), luxury_car_meet_tc_raised: true } } : {}),
-            network: Math.min(100, (s.network || 10) + 5),
-            charm: Math.min(s.max_charm ?? 25, s.charm + 3),
-            health: Math.min(100, s.health + 10),
-            message: raise
-              ? '车友会里藏龙卧虎！你结识了一位科技基金合伙人，帮你争取到了一笔加薪，TC 再次提升！'
-              : '车友会里藏龙卧虎！你结识了一位科技基金合伙人，拓展了宝贵的高端人脉资源！'
-          };
-        },
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【17-Mile 极限跑山】开着自己的车下场 17-Mile 沿海公路体验极限跑山',
-        // 免费(开自己的车),主打气运/魅力的"玩乐派"路线:用大幅 luck + charm 与选项1的
-        // "职场人脉派"(tc/network/health)形成真实的 build 取舍,不再被严格支配。
-        effect: (s) => ({
-          charm: Math.min(s.max_charm ?? 25, s.charm + 5),
-          luck: Math.min(99, s.luck + 8),
-          health: Math.max(0, s.health - 3),
-          message: '引擎轰鸣，推背感拉满！你在湾区跑车圈名声大噪，气运与魅力值双双爆表，还结识了一群玩改装的性情中人！'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
-  'san_francisco_car_window_smash': {
-    id: 'san_francisco_car_window_smash',
-    title: '【旧金山特色】Mission 区吃 Tacos 车窗惨遭砸破',
-    description: '周六下午，你开车去旧金山 Mission 区吃网红 Tacos。停在路边仅 1 小时，回来赫然发现后车窗被打碎，后备箱里的健身包与备用笔记本被搜刮一空...',
-    choices: [
-      {
-        text: '【走保险自付额换玻璃】走自付额 Deductible 报销并立刻预约更换原厂玻璃',
-        costBadge: '自付 $0.1w',
-        condition: (s) => s.cash >= 0.1,
-        // Fixing it promptly = no lingering stress (no health hit); the tradeoff is
-        // paying $0.1w vs the free "post it online" option that keeps the -5 health.
-        effect: (s) => ({ cash: Math.max(0, s.cash - 0.1), message: '你当天就把车窗修好，没让这事继续糟心，领教到了旧金山最真实的治安“震撼”。' }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【拍照发帖吐槽治安】拍照发小红书“旧金山砸车体验”，引发热烈围观',
-        effect: (s) => ({ charm: Math.min(s.max_charm ?? 25, s.charm + 3), health: Math.max(0, s.health - 5), message: '你的小红书帖子获得了 300+ 赞，不少湾区博主在评论区感同身受地交流防砸车经验。' }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【高危操作】根据 AirTag 设备定位，勇闯奥克兰黑市跳蚤市场！',
-        effect: (s) => {
-          const win = gameRandom() > 0.7;
-          return win 
-            ? { charm: Math.min(s.max_charm ?? 25, s.charm + 3), luck: Math.min(99, s.luck + 2), message: '你像动作大片主角一样智勇双全，在巡警协助下从销赃点夺回了财物，成为了湾区传奇！' }
-            : { health: Math.max(0, s.health - 15), cash: Math.max(0, s.cash - 0.5), message: '你不仅没找回财物，还险些遭遇劫匪围堵，仓皇逃回南湾，医药费与修车费花了好几千。' };
-        },
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
-  'tesla_fsd_unsupervised_scare': {
-    id: 'tesla_fsd_unsupervised_scare',
-    title: '【FSD 惊魂】101 高速自动驾驶施工路段幽灵刹车',
-    description: '周一早高峰晚点，你在 101 高速上开启了最新版的 Tesla FSD 自动驾驶。车子在 Passing 施工路段时突然无征兆幽灵急刹...',
-    choices: [
-      {
-        text: '【吓出一身冷汗接管】吓出一身冷汗，立刻双手接管方向盘',
-        effect: (s) => ({ health: Math.max(0, s.health - 5), leetcode: s.leetcode + 3, message: '你惊险避免了后车追尾！经此一役，你对自动驾驶边界条件有了更深的工程体会。' }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【剪辑视频发全网爆火】把行车记录仪视频剪辑发 YouTube / B站，引发全网热议',
-        effect: (s) => ({ charm: Math.min(s.max_charm ?? 25, s.charm + 4), message: '你的幽灵刹车测试视频获得了 50,000+ 播放，吸引了大批极客粉丝关注！' }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
-  'luxury_car_vandalism_towing': {
-    id: 'luxury_car_vandalism_towing',
-    title: '【破财消灾】豪车 Palo Alto 街头遭遇恶意砸车与霸王拖车',
-    description: '你停在 Palo Alto 大学路旁边的保时捷 / 豪车突然被无良拖车公司强行拖走！不仅车窗被恶意损坏，恶霸拖车公司还开出了包含强制 Storage 存放费的天价赎车单...',
-    choices: [
-      {
-        text: '【花钱消灾缴纳赎金】直接缴纳赎车费与维修费用，息事宁人',
-        costBadge: '赎车费 $2w',
-        condition: (s) => s.cash >= 2,
-        effect: (s) => ({ cash: s.cash - 2, health: s.health - 5, message: '你一次性掏出 $2w 赎回了豪车并修好了大灯。高阶玩家的烦恼往往就是这么朴实无华。' }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【找律师控诉并曝光】聘请律师控诉不良拖车公司并录制视频全网曝光',
-        costBadge: '律师费 $0.5w',
-        condition: (s) => s.cash >= 0.5,
-        effect: (s) => ({ cash: s.cash - 0.5, health: s.health - 10, charm: Math.min(s.max_charm ?? 25, s.charm + 3), message: '你的曝光视频引发了舆论关注，拖车公司迫于压力退还了赎车费，但你折腾得精疲力竭。' }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【信用卡透支交赎金】现金见底，咬牙通过信用卡高息透支支付赎车费',
-        condition: (s) => s.cash < 0.5,
-        // Narrative is "survive via credit-card overdraft", so floor cash at 0 — never let this
-        // safe branch itself trigger bankruptcy for a sub-$0.5w player.
-        effect: (s) => ({ health: Math.max(0, s.health - 10), cash: Math.max(0, s.cash - 0.5), message: '在现金彻底见底的情况下，你不得不信用卡透支结清拖车费赎回了车辆。' }),
         nextEventId: 'sv_year_end_settlement'
       }
     ]

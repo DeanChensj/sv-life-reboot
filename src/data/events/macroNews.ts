@@ -1,5 +1,5 @@
 import type { GameEvent, GameState } from '../../types';
-import { getLevelScaledTC, midYearEventRouter, h1ToH2Router, isOpportunityActiveThisYear } from './helpers';
+import { getLevelScaledTC, midYearEventRouter, h1ToH2Router } from './helpers';
 import { getTCBreakdown } from '../../utils/gameStateSelectors';
 
 export const macroNewsEvents: Record<string, GameEvent> = {

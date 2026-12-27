@@ -187,9 +187,9 @@ export const isInChina = (s: GameState): boolean =>
 // H2 life events that read fine regardless of country (generic workplace / tech / relationship
 // beats with no US-specific setting). Everything else in the pool is US-only.
 export const CHINA_SAFE_LIFE_EVENTS: ReadonlySet<string> = new Set([
-  'crypto_scam', 'hair_loss_and_slouch', 'social_withdrawal_burnout', 'multi_agent_side_hustle',
-  'mac_mini_open_claw_server', 'overemployed', 'zoom_camera_off_leetcode', 'vibe_coding_craze',
-  'ai_agent_startup', 'ikea_furniture_fight', 'dual_income_wlb_burnout', 'rednote_influencer_side_hustle',
+  'crypto_scam', 'hair_loss_and_slouch', 'social_withdrawal_burnout',
+  'overemployed', 'zoom_camera_off_leetcode', 'vibe_coding_craze',
+  'ai_agent_startup', 'ikea_furniture_fight', 'dual_income_wlb_burnout',
   'breakup_crisis', 'marriage_divorce_crisis',
 ]);
 
@@ -767,10 +767,13 @@ export const midYearEventRouter = (s: GameState): string => {
       if (teamFocus === 'wlb_tools') {
         if (gameRandom() < 0.30) return 'support_org_reorg';
         const chill = workEvents.filter((e) => !['friday_pip', 'layoff_rumor', 'stock_crash', 'ai_disruption_existential', 'friday_p0_outage_crisis', 'agent_hallucination_prod_disaster'].includes(e));
-        return gamePick(chill.length ? chill : ['snack_perks_downgrade']);
+        const freshChill = chill.filter((id) => !hasSeen(s, id));
+        const chillPool = freshChill.length > 0 ? freshChill : chill;
+        return gamePick(chillPool.length > 0 ? chillPool : ['all_hands_corporate_bs']);
       }
 
-      return gamePick(workEvents);
+      const freshWork = workEvents.filter((id) => !hasSeen(s, id));
+      return gamePick(freshWork.length > 0 ? freshWork : workEvents);
   }
 
   // Stage H2 (Autumn/Winter: Life, Social, Travel & Lifestyle Events)
@@ -813,13 +816,11 @@ export const midYearEventRouter = (s: GameState): string => {
   }
 
   const lifeEvents = [
-    'pickleball_networking', 'dental_emergency', 'crypto_scam', 
-    'boba_inflation', 'xhs_boba', 'biohacking_party', 'tahoe_ski_blizzard', 
-    'burning_man_invite', 'rock_climbing_event', 'tennis_networking', 'bay_area_hiking', 'hawaii_vacation', 'bay_area_pop_concert',
-    'credit_card_churning', 'napa_wine_tasting', 'costco_gold_bar_frenzy', 'palo_alto_stanford_lecture', 'mac_mini_open_claw_server', 'multi_agent_side_hustle', 'fashion_disaster_hoodie', 'linkedin_cold_outreach_spam',
-    'hair_loss_and_slouch', 'social_withdrawal_burnout', 'parents_us_visit', 'boba_opening_frenzy',
-    'brentwood_cherry_picking', 'cancun_all_inclusive', 'patagonia_vest_hoodie_uniform', 'costco_weekend_pilgrimage',
-    'wildfire_smoke_pge_blackout'
+    'pickleball_networking', 'dental_emergency', 'crypto_scam',
+    'boba_inflation', 'biohacking_party', 'tahoe_ski_blizzard',
+    'burning_man_invite', 'bay_area_hiking', 'costco_gold_bar_frenzy',
+    'hair_loss_and_slouch', 'social_withdrawal_burnout', 'parents_us_visit',
+    'patagonia_vest_hoodie_uniform', 'wildfire_smoke_pge_blackout'
   ];
 
   // 突发 911/ICU 健康危机:一辈子一次的健康警钟(!icu_crisis_survived 门禁),而非每年可复发的
@@ -840,10 +841,6 @@ export const midYearEventRouter = (s: GameState): string => {
     if ((s.story_flags?.partner_strain || 0) >= 2) {
       lifeEvents.push('marriage_divorce_crisis');
     }
-  }
-
-  if (s.charm && s.charm >= 15 && s.job_type !== 'unemployed') {
-    lifeEvents.push('rednote_influencer_side_hustle');
   }
 
   if ((s.charm || 0) >= 22 && !s.is_married && s.relationship_status !== 'married' && s.relationship_status !== 'dating') {
@@ -997,7 +994,8 @@ export const midYearEventRouter = (s: GameState): string => {
   // A cn_tech / cn_big_tech player only draws from the location-agnostic allowlist; if nothing
   // qualifies this year, the year simply closes (no US-only event leaks into a Shenzhen life).
   const pool = isInChina(s) ? lifeEvents.filter((e) => CHINA_SAFE_LIFE_EVENTS.has(e)) : lifeEvents;
-  return gamePick(pool) || 'sv_year_end_settlement';
+  const freshLife = pool.filter((id) => !hasSeen(s, id));
+  return gamePick(freshLife.length > 0 ? freshLife : pool) || 'sv_year_end_settlement';
 };
 
 // H1 to H2 Event Router: called after resolving an H1 career/work event to transition to an H2 life/social event
@@ -1134,97 +1132,13 @@ export function resolveNextEventId(
   return { finalState: newState, nextEventId: nextId };
 }
 
-// Dynamic Annual Opportunities Pool & Rotation System
-export const ANNUAL_OPPORTUNITY_KEYS = [
-  'opp_cursor_hunt',
-  'opp_treehacks',
-  'opp_incubator',
-  'opp_burning_man',
-  'opp_sand_hill_salon',
-  'opp_gtc_nvidia',
-  'opp_zero_day_bounty',
-  'opp_viral_ai_video',
-  'opp_foreclosure_deal',
-  'opp_reskill_wave',
-  'opp_angel_invest',
-  'opp_tender_offer',
-] as const;
-
-// Checks if a one-in-a-lifetime opportunity has been permanently completed
-export function isOpportunityCompleted(s: GameState, oppKey: string): boolean {
-  if (oppKey === 'opp_cursor_hunt') return Boolean(s.story_flags?.cursor_hunt_joined);
-  if (oppKey === 'opp_foreclosure_deal') return Boolean(s.story_flags?.bought_foreclosure_house || s.investment_properties?.includes('东湾法拍翻新独立屋'));
-  return false;
-}
-
-// Checks if a recurring opportunity is currently in cooldown (within 2 years)
-export function isOpportunityInCooldown(s: GameState, oppKey: string): boolean {
-  const flags = s.story_flags || {};
-  const curYear = s.year || 2026;
-  if (oppKey === 'opp_treehacks' && typeof flags.last_treehacks_year === 'number') {
-    return curYear - flags.last_treehacks_year < 2;
-  }
-  if (oppKey === 'opp_burning_man' && typeof flags.last_burning_man_year === 'number') {
-    return curYear - flags.last_burning_man_year < 2;
-  }
-  if (oppKey === 'opp_sand_hill_salon' && typeof flags.last_sand_hill_year === 'number') {
-    return curYear - flags.last_sand_hill_year < 2;
-  }
-  if (oppKey === 'opp_gtc_nvidia' && typeof flags.last_gtc_year === 'number') {
-    return curYear - flags.last_gtc_year < 2;
-  }
-  if (oppKey === 'opp_angel_invest' && typeof flags.last_angel_invest_year === 'number') {
-    return curYear - flags.last_angel_invest_year < 2;
-  }
-  if (oppKey === 'opp_incubator' && typeof flags.last_incubator_year === 'number') {
-    return curYear - flags.last_incubator_year < 2;
-  }
-  if (oppKey === 'opp_reskill_wave' && typeof flags.last_reskill_year === 'number') {
-    return curYear - flags.last_reskill_year < 2;
-  }
-  if (oppKey === 'opp_tender_offer' && typeof flags.last_tender_year === 'number') {
-    return curYear - flags.last_tender_year < 2;
-  }
-  return false;
-}
-
 // Eligible for the Big Tech Sabbatical only during a 2-year window (tenure 5–6). It's a
 // genuine limited-time opportunity: miss the window and it's gone (until you re-earn 5-year
-// tenure at another company, which resets naturally). This also caps how long it can hold the
-// exclusive annual-opportunity slot to 2 years — a deferring player isn't starved of other
-// opportunities indefinitely. Stateless (pure tenure function), no new field, no migration.
+// tenure at another company, which resets naturally). Stateless (pure tenure function).
 export const isSabbaticalEligible = (s: GameState): boolean => {
   const tenure = s.age - (s.job_start_age || s.age);
   return s.job_type === 'big_tech' && !s.laid_off && tenure >= 5 && tenure <= 6 && !s.story_flags?.sabbatical_taken;
 };
-
-// The single annual opportunity surfaced this year (deterministic rotation by
-// year+age, smart-skipping permanently-completed / in-cooldown ones). Single source
-// of truth for both the gated choices and the "本年限定" UI banner. Returns null only
-// if every opportunity is completed/in-cooldown.
-export const getActiveAnnualOpportunityKey = (s: GameState): string | null => {
-  // If player is eligible for the 5-year Big Tech Sabbatical, Sabbatical takes exclusive priority
-  if (isSabbaticalEligible(s)) return 'opp_sabbatical';
-
-  const total = ANNUAL_OPPORTUNITY_KEYS.length;
-  const baseSeed = Math.abs(((s.year || 2026) * 5 + (s.age || 25) * 2));
-  let idx = baseSeed % total;
-  let attempts = 0;
-  while ((isOpportunityCompleted(s, ANNUAL_OPPORTUNITY_KEYS[idx]) || isOpportunityInCooldown(s, ANNUAL_OPPORTUNITY_KEYS[idx])) && attempts < total) {
-    idx = (idx + 1) % total;
-    attempts++;
-  }
-  const key = ANNUAL_OPPORTUNITY_KEYS[idx];
-  if (isOpportunityCompleted(s, key) || isOpportunityInCooldown(s, key)) return null;
-  return key;
-};
-
-export function isOpportunityActiveThisYear(s: GameState, oppKey: string): boolean {
-  if (oppKey === 'opp_sabbatical') return isSabbaticalEligible(s);
-  // If permanently completed or in active cooldown, never activate
-  if (isOpportunityCompleted(s, oppKey) || isOpportunityInCooldown(s, oppKey)) return false;
-  return oppKey === getActiveAnnualOpportunityKey(s);
-}
 
 // Checks if the player is still living in a temporary student dorm, lab, overseas home, or ICC bunk
 export const isTemporaryOrStudentHousing = (s: GameState): boolean => {

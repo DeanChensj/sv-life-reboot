@@ -1,5 +1,5 @@
 import type { GameEvent, GameState } from '../../types';
-import { getLevelScaledTC, midYearEventRouter, h1ToH2Router, isOpportunityActiveThisYear , gameRandom, addImpact } from './helpers';
+import { getLevelScaledTC, midYearEventRouter, h1ToH2Router , gameRandom, addImpact } from './helpers';
 import { getTCBreakdown } from '../../utils/gameStateSelectors';
 import { getLevelRank, normalizeLevel } from '../levelProfiles';
 

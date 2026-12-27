@@ -1,5 +1,5 @@
 import type { GameEvent, GameState } from '../../types';
-import { getLevelScaledTC, midYearEventRouter, h1ToH2Router, isOpportunityActiveThisYear, isTemporaryOrStudentHousing , gameRandom, pickCollegeEvent, collegeNextStage, addImpact, deductAssets, calculatePhdAdmitProb } from './helpers';
+import { getLevelScaledTC, midYearEventRouter, h1ToH2Router, isTemporaryOrStudentHousing , gameRandom, pickCollegeEvent, collegeNextStage, addImpact, deductAssets, calculatePhdAdmitProb } from './helpers';
 import { getTCBreakdown } from '../../utils/gameStateSelectors';
 import { SCHOOL_PROFILES } from '../schoolProfiles';
 import { HOUSING_NAMES } from '../../constants/gameConstants';

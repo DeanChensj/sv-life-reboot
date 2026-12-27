@@ -1,4 +1,4 @@
-import { events, generateInitialState, hasSeen, markSeen, midYearEventRouter, resolveNextEventId, hopTargetLevel, hopIsPromotion, isOpportunityActiveThisYear, isOpportunityCompleted, isOpportunityInCooldown, getActiveAnnualOpportunityKey, calculatePhdAdmitProb, pickCollegeEvent, collegeNextStage, hasPartner } from './src/data/events';
+import { events, generateInitialState, hasSeen, markSeen, midYearEventRouter, resolveNextEventId, hopTargetLevel, hopIsPromotion, isSabbaticalEligible, calculatePhdAdmitProb, pickCollegeEvent, collegeNextStage, hasPartner } from './src/data/events';
 import { ACHIEVEMENTS, checkAndUnlockAchievements } from './src/data/achievements';
 import { COMPANY_PROFILES } from './src/data/companyProfiles';
 import { GameState, Choice } from './src/types';
@@ -1359,46 +1359,48 @@ console.log('--- [CUJ 8] Save Schema Migration & Deterministic PRNG ---');
   console.log('✅ CUJ 22 Passed\n');
 }
 
-// CUJ 21: Limited Opportunities Lifecycle, Once-Per-Life Invariants & Cooldown Rotation
+// CUJ 21: Streamlined sv_daily_life hub invariants (no rotating opp bloat, L5+ 向上管理, contextual 内部转组, zero-cost rebalancing)
 {
-  console.log('--- [CUJ 21] Limited Opportunities Lifecycle & Cooldowns ---');
-  // Once-per-life invariant tested via the foreclosure deal (deterministically sets
-  // bought_foreclosure_house). (PPL pilot license opp was removed as an off-flavor 新贵 item.)
-  const forecloseChoice = events['sv_daily_life'].choices.find((c) => c.text.includes('法拍'))!;
-  assert(!!forecloseChoice, 'foreclosure investment opportunity exists');
+  console.log('--- [CUJ 21] Streamlined sv_daily_life Hub & Refined Actions ---');
+  const hub = events['sv_daily_life'];
+  const rotatingOpps = hub.choices.filter((c) => c.text.includes('【限时机遇：') && !c.text.includes('Sabbatical'));
+  assert(rotatingOpps.length === 0, 'Rotating ANNUAL_OPPORTUNITY bloat removed from sv_daily_life (only Sabbatical kept)');
 
-  const basePilot: GameState = {
+  const l3Google: GameState = {
     ...generateInitialState(nextCujSeed()),
-    cash: 50, stocks: 0, health: 100, charm: 10, luck: 20, age: 28, year: 2026, status: 'playing'
+    job_type: 'big_tech', company: 'google', level: 'L3', tc: 22, cash: 20, stocks: 10,
+    health: 80, age: 23, job_start_age: 23, year: 2024, status: 'playing',
   } as GameState;
-  const forecloseEff = forecloseChoice.effect(basePilot);
-  assert(forecloseEff.story_flags?.bought_foreclosure_house === true, 'Foreclosure deal grants bought_foreclosure_house flag');
+  const l3Visible = hub.choices.filter((c) => (!c.condition || c.condition(l3Google)) || !c.hideIfUnavailable);
+  const l3Disabled = l3Visible.filter((c) => c.condition && !c.condition(l3Google));
+  assert(l3Disabled.length === 0, `No greyed-out disabled buttons on sv_daily_life for L3 big_tech (found ${l3Disabled.length})`);
 
-  const afterPilot: GameState = { ...basePilot, ...forecloseEff };
-  // isOpportunityActiveThisYear must never activate a completed once-per-life opp again
-  assert(isOpportunityActiveThisYear(afterPilot, 'opp_foreclosure_deal') === false, 'Completed foreclosure is never active again');
-  assert(isOpportunityCompleted(afterPilot, 'opp_foreclosure_deal') === true, 'isOpportunityCompleted accurately identifies foreclosure status');
+  const politicsChoice = hub.choices.find((c) => c.text.includes('向上管理'))!;
+  assert(!!politicsChoice, '向上管理 choice exists');
+  assert(politicsChoice.condition!(l3Google) === false, '向上管理 is hidden for L3');
 
-  // 2. Cooldown check: GTC cannot trigger in consecutive years
-  const gtcChoice = events['sv_daily_life'].choices.find((c) => c.text.includes('GTC'))!;
-  assert(!!gtcChoice, 'GTC opportunity exists');
-  const gtcEff = gtcChoice.effect({ ...basePilot, year: 2026 });
-  const afterGtc: GameState = { ...basePilot, ...gtcEff, year: 2027 }; // next year
-  assert(isOpportunityInCooldown(afterGtc, 'opp_gtc_nvidia') === true, 'GTC is in cooldown the following year');
-  assert(isOpportunityActiveThisYear(afterGtc, 'opp_gtc_nvidia') === false, 'GTC not active during cooldown year');
+  const l5Google: GameState = { ...l3Google, level: 'L5 (Senior)', impact: 10, job_start_age: 20 } as GameState;
+  assert(politicsChoice.condition!(l5Google) === true, '向上管理 is available for L5+ big_tech');
+  const polEff = politicsChoice.effect(l5Google);
+  assert((polEff.impact || 0) === 15, '向上管理 grants visible +5 impact');
 
-  const afterGtc2Years: GameState = { ...afterGtc, year: 2028 }; // 2 years later
-  assert(isOpportunityInCooldown(afterGtc2Years, 'opp_gtc_nvidia') === false, 'GTC cooldown expires after 2 years');
+  const transferChoice = hub.choices.find((c) => c.text.includes('申请内部转组'))!;
+  assert(transferChoice.condition!(l3Google) === false, '内部转组 hidden for year-0 Google employee without PIP');
+  assert(transferChoice.condition!({ ...l3Google, story_flags: { pip_warning: true } }) === true, '内部转组 shown when pip_warning is set');
+  assert(transferChoice.condition!(l5Google) === true, '内部转组 shown at tenure >= 2y');
 
-  // 4. Strict Single-Opportunity Invariant: at most 1 opportunity active in any given year
-  for (let yr = 2026; yr <= 2045; yr++) {
-    const testState = { ...basePilot, year: yr, age: 22 + (yr - 2026) } as GameState;
-    const oppChoices = events['sv_daily_life'].choices.filter((c) => {
-      if (!c.text.includes('【限时机遇：')) return false;
-      return c.condition ? c.condition(testState) : true;
-    });
-    assert(oppChoices.length <= 1, `At most 1 limited opportunity active in year ${yr} (found ${oppChoices.length})`);
-  }
+  const investChoice = hub.choices.find((c) => c.text.includes('投资理财'))!;
+  assert(investChoice.condition!(l3Google) === true, '投资理财 available when cash or stocks >= $10w');
+  const invEntryEff = investChoice.effect(l3Google);
+  assert(!invEntryEff.mid_year && invEntryEff.health === undefined, '投资理财 entry does not consume year or deduct health');
+  const buy10 = events['stock_market_annual_gamble'].choices.find((c) => c.text.includes('买入股票'))!;
+  assert(buy10.nextEventId === 'sv_daily_life', 'Rebalancing returns to sv_daily_life instead of eating the year');
+  const buy10Eff = buy10.effect(l3Google);
+  assert(buy10Eff.story_flags?.last_invest_year === l3Google.year, 'Rebalancing stamps last_invest_year');
+  assert(investChoice.condition!({ ...l3Google, story_flags: buy10Eff.story_flags }) === false, '投资理财 limited to once per year');
+  const coveredCall = events['stock_market_annual_gamble'].choices.find((c) => c.text.includes('Covered Call'))!;
+  const zeroDte = events['stock_market_annual_gamble'].choices.find((c) => c.text.includes('梭哈期权'))!;
+  assert(coveredCall.nextEventId !== 'sv_daily_life' && zeroDte.nextEventId !== 'sv_daily_life', 'Active options plays consume the annual turn (no free Covered Call farming)');
 
   console.log('✅ CUJ 21 Passed\n');
 }
@@ -3204,20 +3206,16 @@ console.log('--- [CUJ 24] US Undergrad to US Master to Big Tech Journey ---');
   const alreadyTakenState = { ...senior5yBigTech, story_flags: { sabbatical_taken: true } } as GameState;
   assert(sabbaticalChoice!.condition!(alreadyTakenState) === false, 'Sabbatical cannot be taken twice in one lifetime');
 
-  // Verify Sabbatical exclusively occupies the annual opportunity slot
-  assert(getActiveAnnualOpportunityKey(senior5yBigTech) === 'opp_sabbatical', 'Sabbatical takes exclusive priority in annual opportunity slot');
-  assert(isOpportunityActiveThisYear(senior5yBigTech, 'opp_sabbatical') === true, 'Sabbatical is active');
-  assert(isOpportunityActiveThisYear(senior5yBigTech, 'opp_cursor_hunt') === false, 'Other opportunities are suppressed during Sabbatical year');
+  // Verify Sabbatical tenure window helper directly (5–6y eligible, 7y expired)
+  assert(isSabbaticalEligible(senior5yBigTech) === true, 'isSabbaticalEligible is true at tenure 5');
 
   // Sabbatical is a limited-time window (tenure 5–6): year 6 still eligible, but at tenure 7 it
-  // has EXPIRED — miss the window and it's gone, and the exclusive slot is released so other
-  // opportunities return (suppression capped at 2 years).
+  // has EXPIRED — miss the window and it's gone.
   const year6BigTech = { ...senior5yBigTech, age: 30, job_start_age: 24 } as GameState; // tenure 6
   assert(sabbaticalChoice!.condition!(year6BigTech) === true, 'Sabbatical still available at tenure 6 (within window)');
   const expiredBigTech = { ...senior5yBigTech, age: 31, job_start_age: 24 } as GameState; // tenure 7
   assert(sabbaticalChoice!.condition!(expiredBigTech) === false, 'Sabbatical EXPIRES past the 2-year window (tenure 7)');
-  const expiredSlot = getActiveAnnualOpportunityKey(expiredBigTech);
-  assert(expiredSlot !== 'opp_sabbatical' && expiredSlot !== null, 'Expired Sabbatical releases the exclusive slot back to the normal opportunity rotation');
+  assert(isSabbaticalEligible(expiredBigTech) === false, 'isSabbaticalEligible is false past tenure 6');
 
   // 2. Covered Call in stock_market_annual_gamble
   const stockGamble = events['stock_market_annual_gamble'];
@@ -3232,6 +3230,7 @@ console.log('--- [CUJ 24] US Undergrad to US Master to Big Tech Journey ---');
 
   const ccEff = coveredCallChoice!.effect(richStockState) as Partial<GameState>;
   assert((ccEff.cash || 0) > richStockState.cash, 'Covered Call increases cash via premium');
+  assert(ccEff.mid_year === true && (ccEff.health || 0) < richStockState.health, 'Covered Call consumes the year and costs health');
 
   console.log('✅ CUJ 60 Passed\n');
 }
@@ -4416,11 +4415,6 @@ console.log('--- [CUJ 24] US Undergrad to US Master to Big Tech Journey ---');
     const brokeO1: GameState = { ...base, visa: 'O1 (杰出人才)', cash: 2, laid_off: true, job_type: 'unemployed', tc: 0 };
     assert(events['job_hunt_fail'].choices.filter(c => !c.condition || c.condition(brokeO1)).some(c => c.nextEventId !== 'end'), 'a broke O-1 holder is not forced into game_over');
 
-    const cursor = events['sv_daily_life'].choices.find(c => c.text.includes('AI 初创团队挖角'))!;
-    let twoRungs = 0;
-    for (let i = 0; i < 30; i++) { setGameSeed(nextCujSeed()); const ce = cursor.effect({ ...base, level: 'L3', max_level: 'L3', leetcode: 80, impact: 5 }); if (ce.level && getLevelRank(ce.level) > getLevelRank('L4')) twoRungs++; }
-    assert(twoRungs === 0, 'cursor hunt poach is at most +1 rung (L3 → L4), never L3 → L5');
-
     const pivot = events['startup_work'].choices[1];
     let gc = 0; let o1 = 0; let wins = 0;
     for (let i = 0; i < 80; i++) { setGameSeed(nextCujSeed()); const pe = pivot.effect({ ...base, job_type: 'startup', company: 'startup', year: 2025, visa: 'H1B (工签)' }); if (pe.cash && pe.cash > base.cash) { wins++; if (pe.visa === '绿卡' || pe.gc_stage === 'approved') gc++; if (pe.visa === 'O1 (杰出人才)') o1++; } }
@@ -4697,21 +4691,6 @@ console.log(`\n======================================================`);
     assert((low.tc || 0) < (mid.tc || 0) && (mid.tc || 0) < (midBig.tc || 0), 'acqui-hire TC follows the level band');
   }
 
-  // ⑨ TreeHacks entry fee is charged win or lose
-  {
-    const th = events['sv_daily_life'].choices.find(c => c.text.includes('TreeHacks'))!;
-    const hacker: GameState = { ...base, age: 26, leetcode: 100 };
-    let wins = 0, losses = 0, badWin = 0, badLoss = 0;
-    for (let i = 0; i < 80; i++) {
-      setGameSeed(nextCujSeed());
-      const e = th.effect(hacker);
-      if ((e.cash || 0) > hacker.cash) { wins++; if (Math.abs((e.cash || 0) - (hacker.cash + 7.5)) > 1e-9) badWin++; }
-      else { losses++; if (Math.abs((e.cash || 0) - (hacker.cash - 0.5)) > 1e-9) badLoss++; }
-    }
-    assert(wins > 0 && losses > 0, 'TreeHacks sampled both outcomes');
-    assert(badWin === 0 && badLoss === 0, 'TreeHacks: win nets +$8w − $0.5w fee, loss nets −$0.5w (fee always charged)');
-  }
-
   // ⑩ rto_wars 【回归湾区通勤】: the $4w rent floor only applies to renters, never homeowners
   {
     const rto = events['rto_wars'].choices.find(c => c.text.includes('回归湾区通勤'))!;
@@ -4719,16 +4698,6 @@ console.log(`\n======================================================`);
     assert(renter.rent === 4, 'remote renter moving back pays at least $4w rent');
     const owner = rto.effect({ ...base, has_housing: true, housing_name: HOUSING_NAMES.FREMONT, rent: 0 });
     assert(isOwnedHousing(HOUSING_NAMES.FREMONT) && owner.rent === 0, 'homeowner (mortgage, rent 0) is not slapped with a $4w rent floor');
-  }
-
-  // ⑪ 捡漏投资房 down payment never drives cash negative (spills into stocks)
-  {
-    const fc = events['sv_daily_life'].choices.find(c => c.text.includes('捡漏投资房'))!;
-    const cashPoor: GameState = { ...base, cash: 5, stocks: 30 };
-    const fe = fc.effect(cashPoor);
-    assert(fe.cash === 0 && fe.stocks === 15, 'foreclosure $20w: cash 5 → 0, stocks 30 → 15 (shortfall liquidated, no negative cash)');
-    const rich = fc.effect({ ...base, cash: 60, stocks: 40 });
-    assert(rich.cash === 40 && rich.stocks === 40, 'foreclosure $20w from cash alone leaves stocks untouched');
   }
 
   console.log('✅ CUJ 75 Passed\n');

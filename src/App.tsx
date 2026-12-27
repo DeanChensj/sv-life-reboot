@@ -9,12 +9,12 @@ import { safeStorage } from './utils/safeStorage';
 import { applyStateTransition } from './utils/stateTransitions';
 import { migrateSaveData, CURRENT_SAVE_VERSION } from './utils/saveMigration';
 import { determineEnding } from './utils/endings';
-import { getJobDisplayInfo } from './utils/gameStateSelectors';
+import { getJobDisplayInfo, getAnnualCompensation, computeAnnualExpenses, previewAnnualPerfReview, getAnnualSpouseIncome } from './utils/gameStateSelectors';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { DopamineFeedback, type DopaminePill, type ScreenEffectType } from './components/DopamineFeedback';
+import { YearEndSummaryBanner, type YearEndSnapshot } from './components/YearEndSummaryBanner';
 
 // Lazy loaded heavy modals for optimized code splitting
-const YearEndStatementModal = lazy(() => import('./components/YearEndStatementModal').then(m => ({ default: m.YearEndStatementModal })));
 const WarReportModal = lazy(() => import('./components/WarReportModal').then(m => ({ default: m.WarReportModal })));
 const AchievementCodexModal = lazy(() => import('./components/AchievementCodexModal').then(m => ({ default: m.AchievementCodexModal })));
 const ShopModal = lazy(() => import('./components/ShopModal').then(m => ({ default: m.ShopModal })));
@@ -95,6 +95,9 @@ export default function App() {
   const [isCoolingDown, setIsCoolingDown] = useState<boolean>(false);
   const [dopaminePills, setDopaminePills] = useState<DopaminePill[]>([]);
   const [screenEffect, setScreenEffect] = useState<ScreenEffectType>('none');
+  const [lastYearSummary, setLastYearSummary] = useState<YearEndSnapshot | null>(null);
+  const [turnSeq, setTurnSeq] = useState<number>(0);
+  const recoveredRef = useRef<boolean>(false);
   const screenEffectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pillsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -261,7 +264,7 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     return () => clearTimeout(timer);
-  }, [currentEventId]);
+  }, [currentEventId, turnSeq]);
 
   const currentEvent = events[currentEventId];
   const { levelHeaderLabel, levelLabel } = getJobDisplayInfo(gameState);
@@ -281,21 +284,7 @@ export default function App() {
       const target = e.target as HTMLElement;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
 
-      // The year-end settlement modal is rendered by its own condition (not one of the
-      // showX flags), so it MUST be treated as a blocking modal here too. Otherwise hotkeys
-      // fire behind it — pressing `s` opens the shop over it, and buying a house switches
-      // currentEventId, unmounting the modal so the settlement (age+1/year+1/expenses) never
-      // runs: unlimited free years without aging.
-      const isSettlementOpen = currentEventId === 'sv_year_end_settlement' && gameState.status === 'playing';
-
-      // Space/Enter is the settlement modal's own "continue" affordance — handle it first.
-      if (isSettlementOpen && (e.key === ' ' || e.key === 'Enter')) {
-        e.preventDefault();
-        handleYearEndContinue();
-        return;
-      }
-
-      if (isSettlementOpen || showWelcome || showWarReport || showAchievementCodex || showCareerTimeline || isShopOpen || isMobileStatsOpen) {
+      if (showWelcome || showWarReport || showAchievementCodex || showCareerTimeline || isShopOpen || isMobileStatsOpen) {
         if (e.key === 'Escape') {
           if (isMobileStatsOpen) setIsMobileStatsOpen(false);
           else if (isShopOpen) setIsShopOpen(false);
@@ -306,7 +295,6 @@ export default function App() {
             setShowWelcome(false);
             safeStorage.setItem(STORAGE_KEYS.WELCOME_SEEN, 'true');
           }
-          // NOTE: the settlement modal is deliberately NOT escapable — it must be resolved.
         }
         return;
       }
@@ -377,6 +365,71 @@ export default function App() {
     isShopOpen,
     isMobileStatsOpen,
   ]);
+
+  const runYearEndSettlement = (preState: GameState) => {
+    const settlementChoice = events['sv_year_end_settlement']?.choices[0];
+    if (!settlementChoice) return null;
+
+    const perfPreview = previewAnnualPerfReview(preState);
+    const tcInfo = getAnnualCompensation(preState);
+    const expenses = computeAnnualExpenses(preState);
+    const rentalIncomeNum = preState.rental_income || 0;
+    const spouseIncomeNum = getAnnualSpouseIncome(preState);
+    const estNetCash = tcInfo.postTaxBase + rentalIncomeNum + spouseIncomeNum - expenses.total;
+
+    const settlementEffect = settlementChoice.effect(preState);
+    const tr = applyStateTransition(preState, settlementEffect, {
+      eventId: 'sv_year_end_settlement',
+      source: 'settlement',
+    });
+    const after = resolveNextEventId(
+      settlementChoice,
+      tr.nextState,
+      tr.targetEventId,
+      'sv_year_end_settlement',
+    );
+    const isAlertYear = Boolean(
+      estNetCash < 0 ||
+      perfPreview.rating === 'NI' ||
+      after.finalState.visa !== preState.visa ||
+      after.finalState.gc_stage !== preState.gc_stage ||
+      after.finalState.health <= 35 ||
+      (after.finalState.laid_off && !preState.laid_off) ||
+      (after.finalState.h1b_attempts || 0) >= 3 ||
+      (after.finalState.h1b_tenure || 0) >= 6
+    );
+
+    const snapshot: YearEndSnapshot = {
+      preState,
+      postState: after.finalState,
+      prevActionMessage: preState.message,
+      settlementMessage: after.finalState.message,
+      isAlertYear,
+    };
+
+    return { after, snapshot };
+  };
+
+  // Recover legacy saves that stopped at the old blocking sv_year_end_settlement screen.
+  useEffect(() => {
+    if (recoveredRef.current) return;
+    if (currentEventId === 'sv_year_end_settlement' && gameState.status === 'playing') {
+      recoveredRef.current = true;
+      const settled = runYearEndSettlement(gameState);
+      if (settled) {
+        const { after, snapshot } = settled;
+        setGameState(after.finalState);
+        setCurrentEventId(after.nextEventId || 'sv_daily_life');
+        setTurnSeq((seq) => seq + 1);
+        if (after.finalState.status === 'playing') {
+          setLastYearSummary(snapshot);
+        } else {
+          setLastYearSummary(null);
+        }
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleChoice = (choice: Choice) => {
     // 1. Calculate new effects
@@ -586,11 +639,45 @@ export default function App() {
     // ONE shared resolver so the balance/fuzz harnesses route through the exact same graph.
     const { finalState, nextEventId: nextId } = resolveNextEventId(choice, newState, transition.targetEventId, currentEventId);
 
-    // 3. Commit state exactly once with the final immutable object.
+    // 3. Auto-settle without a blocking modal; render a compact collapsible YearEndSummaryBanner instead.
+    if (nextId === 'sv_year_end_settlement' && finalState.status === 'playing') {
+      const settled = runYearEndSettlement(finalState);
+      if (settled) {
+        const { after, snapshot } = settled;
+        setGameState(after.finalState);
+        setCurrentEventId(after.nextEventId || 'sv_daily_life');
+        setTurnSeq((seq) => seq + 1);
+        if (after.finalState.status === 'playing') {
+          setLastYearSummary(snapshot);
+          if (after.nextEventId === 'fire_milestone_choice') {
+            sound.play('win');
+            triggerDopamineFeedback(newPills, 'gold_celebration');
+          } else if (after.finalState.visa !== finalState.visa) {
+            sound.play('achievement');
+          } else if (after.finalState.health < 25 || (after.finalState.laid_off && !finalState.laid_off)) {
+            triggerDopamineFeedback(newPills, 'red_threat');
+          }
+        } else {
+          setLastYearSummary(null);
+          if (after.finalState.status === 'win') {
+            sound.play('win');
+            triggerDopamineFeedback(newPills, 'gold_celebration');
+          } else if (after.finalState.status === 'game_over') {
+            sound.play('gameover');
+            triggerDopamineFeedback(newPills, 'red_threat');
+          }
+        }
+        return;
+      }
+    }
+
+    // 4. Commit state exactly once with the final immutable object.
+    setLastYearSummary(null);
     setGameState(finalState);
     if (nextId) {
       setCurrentEventId(nextId);
     }
+    setTurnSeq((seq) => seq + 1);
   };
 
   const resetGame = () => {
@@ -601,16 +688,11 @@ export default function App() {
     setShowWarReport(false);
     setShowAchievementCodex(false);
     setShowCareerTimeline(false);
+    setLastYearSummary(null);
+    setTurnSeq(0);
     setHasUnlockedShopToast(false);
     setHasSeenBuyHouseToast(false);
     setHasOpenedShop(false);
-  };
-
-  const handleYearEndContinue = () => {
-    const settlementChoice = events['sv_year_end_settlement']?.choices[0];
-    if (settlementChoice) {
-      handleChoice(settlementChoice);
-    }
   };
 
   const getImgSrc = (url: string) => {
@@ -636,14 +718,6 @@ export default function App() {
                 setShowWelcome(false);
                 safeStorage.setItem(STORAGE_KEYS.WELCOME_SEEN, 'true');
               }}
-            />
-          )}
-
-          {/* Year End Settlement Modal */}
-          {currentEventId === 'sv_year_end_settlement' && gameState.status === 'playing' && (
-            <YearEndStatementModal
-              gameState={gameState}
-              onContinue={handleYearEndContinue}
             />
           )}
 
@@ -677,15 +751,6 @@ export default function App() {
               gameState={gameState}
               onClose={() => setIsShopOpen(false)}
               onTriggerEvent={(eventId) => {
-                // Defense in depth: never navigate away while the year-end settlement is
-                // pending. Switching currentEventId unmounts the settlement modal, so the
-                // whole settlement (age+1 / year+1 / expenses) would be skipped — an
-                // unlimited-free-years exploit. The shop can still be reached by mouse via
-                // the achievement toast, which paints above the modal.
-                if (currentEventId === 'sv_year_end_settlement' && gameState.status === 'playing') {
-                  setIsShopOpen(false);
-                  return;
-                }
                 // Remember where we came from. The housing panels (buy_house / change_rental /
                 // manage_rental_properties / house_slave) hand control back to this event via
                 // resolveNextEventId, so opening the shop during a PIP / layoff / margin-call
@@ -978,15 +1043,17 @@ export default function App() {
           <div className="col-span-1 lg:col-span-7 flex flex-col justify-center min-h-[65vh] lg:min-h-[80vh] lg:pl-8 xl:pl-16">
             
             <div id="event-container" className="scroll-mt-24 lg:scroll-mt-12">
-              {/* Message Banner */}
-              {gameState.message && (
+              {/* Message / Year-End Summary Banner */}
+              {lastYearSummary && gameState.status === 'playing' ? (
+                <YearEndSummaryBanner snapshot={lastYearSummary} />
+              ) : gameState.message ? (
                 <div aria-live="polite" role="status" className="border-l-2 border-emerald-500 bg-emerald-500/10 text-emerald-300 px-4 py-3 md:px-5 md:py-4 rounded-r-lg mb-4 md:mb-8 text-sm font-medium animate-in fade-in slide-in-from-top-2 duration-300 whitespace-pre-line leading-relaxed">
                   {gameState.message}
                 </div>
-              )}
+              ) : null}
 
               {/* Event Card */}
-              <div key={currentEventId} id="event-decision-card" className="bg-zinc-900/40 rounded-3xl p-5 sm:p-6 md:p-12 border border-zinc-800 backdrop-blur-md transition-all duration-300 shadow-2xl animate-in fade-in duration-500 slide-in-from-bottom-2">
+              <div key={`${currentEventId}-${turnSeq}`} id="event-decision-card" className="bg-zinc-900/40 rounded-3xl p-5 sm:p-6 md:p-12 border border-zinc-800 backdrop-blur-md transition-all duration-300 shadow-2xl animate-in fade-in duration-500 slide-in-from-bottom-2">
               {gameState.status === 'playing' && currentEvent ? (
                 <>
                   <h2 className="text-2xl md:text-4xl font-bold tracking-tight text-zinc-50 mb-3 md:mb-6">{currentEvent.title}</h2>

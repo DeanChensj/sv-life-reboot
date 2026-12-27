@@ -1,7 +1,7 @@
 import type { GameEvent, GameState } from '../../types';
-import { getLevelScaledTC, h1ToH2Router, isOpportunityActiveThisYear , gameRandom } from './helpers';
+import { getLevelScaledTC, h1ToH2Router , gameRandom } from './helpers';
 import { advanceVisaBulletin, formatGameYearMonth, formatYearsDelta, getEbCategory, getPriorityDate, pdWaitGauge, EB_CATEGORY_LABEL } from '../../utils/visaBulletin';
-import { getTCBreakdown, getAnnualCompensation, computeAnnualExpenses, previewAnnualPerfReview } from '../../utils/gameStateSelectors';
+import { getTCBreakdown, getAnnualCompensation, computeAnnualExpenses, previewAnnualPerfReview, getAnnualSpouseIncome } from '../../utils/gameStateSelectors';
 import { liquidateStocksToCover, getFireNetWorth } from '../../constants/gameConstants';
 import { getCompanyProfile } from '../companyProfiles';
 
@@ -55,7 +55,7 @@ export const settlementEvents: Record<string, GameEvent> = {
            let nextStage = s.gc_stage || 'not_started';
 
            // 年度开销 (房租/房贷 + 自住房维保/HOA/地税 + 车 + 基础生活 + 宠物 + 育儿) × 湾区通胀
-           // + Day 1 CPT 学费。单一事实来源 computeAnnualExpenses —— 年终账单 (YearEndStatementModal)
+           // + Day 1 CPT 学费。单一事实来源 computeAnnualExpenses —— 年终账单 (YearEndSummaryBanner)
            // 逐项展示的就是同一份账,保证「分项之和 == 合计」。
            const expenses = computeAnnualExpenses(s);
            const petCount = (s.has_dog ? 1 : 0) + (s.has_cat ? 1 : 0) || (s.has_pet ? 1 : 0);
@@ -117,9 +117,7 @@ export const settlementEvents: Record<string, GameEvent> = {
            // A paid sham marriage ('sham') is a green-card transaction, not a household: it
            // must NOT pay spouse income. It used to fall through to the `6` default, turning a
            // one-off $8w fee into $6w/year for life.
-           const spouseIncome = (s.is_married && s.partner_type !== 'sham')
-             ? (s.partner_type === 'vc' ? 15 : s.partner_type === 'founder' ? 12 : s.partner_type === 'engineer' ? 10 : s.partner_type === 'artist' ? 3 : 6)
-             : 0;
+           const spouseIncome = getAnnualSpouseIncome(s);
            // Sham marriages dissolve once they've served their purpose (2 years). No community-
            // property split — there was never a shared household to divide.
            const shamYear = s.story_flags?.sham_marriage_year as number | undefined;

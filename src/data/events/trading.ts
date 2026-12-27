@@ -1,5 +1,5 @@
 import type { GameEvent, GameState } from '../../types';
-import { getLevelScaledTC, midYearEventRouter, h1ToH2Router, isOpportunityActiveThisYear , gameRandom } from './helpers';
+import { getLevelScaledTC, midYearEventRouter, h1ToH2Router , gameRandom } from './helpers';
 import { getTCBreakdown } from '../../utils/gameStateSelectors';
 
 // ---------------------------------------------------------------------------
@@ -55,7 +55,7 @@ export const tradingEvents: Record<string, GameEvent> = {
   'stock_market_annual_gamble': {
     id: 'stock_market_annual_gamble',
     title: '【资产配置】股票市场操作与仓位管理',
-    description: '你可以自由配置你的现金和股票仓位。注意：股票资产在年终结算时会受到宏观大盘（牛市/熊市）的剧烈影响，而现金则不受波动影响。',
+    description: '常规的现金 ↔ 股票调仓快速且不消耗年度精力或健康（每年限操作一次），完成后返回年度面板继续规划今年主线；主动期权策略（0DTE 梭哈 / 卖 Covered Call）需占用本年度主行动与盯盘精力。注意：股票持仓会在年终受宏观牛熊周期剧烈波动。',
     choices: [
       {
         text: '【买入股票】把闲置现金投资大盘 (买入 $10w)',
@@ -64,9 +64,10 @@ export const tradingEvents: Record<string, GameEvent> = {
         effect: (s) => ({
           cash: s.cash - 10,
           stocks: (s.stocks || 0) + 10,
+          story_flags: { ...(s.story_flags || {}), last_invest_year: s.year },
           message: '你成功将 $10w 现金转入股票账户。'
         }),
-        nextEventId: h1ToH2Router,
+        nextEventId: 'sv_daily_life',
       },
       {
         text: '【大举加仓】将大部分闲置现金转入股市 (买入 $50w)',
@@ -75,9 +76,10 @@ export const tradingEvents: Record<string, GameEvent> = {
         effect: (s) => ({
           cash: s.cash - 50,
           stocks: (s.stocks || 0) + 50,
+          story_flags: { ...(s.story_flags || {}), last_invest_year: s.year },
           message: '你大手笔加仓，将 $50w 现金买入股票！'
         }),
-        nextEventId: h1ToH2Router,
+        nextEventId: 'sv_daily_life',
       },
       {
         text: '【卖出套现】从股市中套现部分资金 (卖出 $10w)',
@@ -86,9 +88,10 @@ export const tradingEvents: Record<string, GameEvent> = {
         effect: (s) => ({
           cash: s.cash + 10,
           stocks: (s.stocks || 0) - 10,
+          story_flags: { ...(s.story_flags || {}), last_invest_year: s.year },
           message: '你成功卖出了 $10w 股票，落袋为安。'
         }),
-        nextEventId: h1ToH2Router,
+        nextEventId: 'sv_daily_life',
       },
       {
         text: '【清仓股票】一键清仓所有股票，转回现金 (全部卖出)',
@@ -97,30 +100,33 @@ export const tradingEvents: Record<string, GameEvent> = {
         effect: (s) => ({
           cash: s.cash + (s.stocks || 0),
           stocks: 0,
+          story_flags: { ...(s.story_flags || {}), last_invest_year: s.year },
           message: '你清空了所有股票仓位，目前全现金持有，防守反击！'
         }),
-        nextEventId: h1ToH2Router,
+        nextEventId: 'sv_daily_life',
       },
       {
-        text: '【梭哈期权】拼了！用小额现金炒 0DTE 末日期权 (投入 $5w)',
+        text: '【梭哈期权】拼了！用小额现金炒 0DTE 末日期权 (投入 $5w · 占用今年主行动)',
         costBadge: '花费 $5w',
         condition: (s) => s.cash >= 5,
         effect: (s) => {
           const hit = gameRandom() < (0.08 + Math.min(45, s.luck) / 1000); // 8%-12.5%: stays a losing lottery even at high luck
           if (hit) {
             return {
+              mid_year: true, season_stage: 'h1',
               cash: s.cash + 20, // Turn 5w into 25w (+$20w net cash)
               charm: Math.max(0, s.charm - 2),
               // Durable flag so the achievement can unlock — by the time achievements are
               // checked, currentEventId has advanced away from this gamble event.
-              story_flags: { ...(s.story_flags || {}), wsb_wolf_win: true },
+              story_flags: { ...(s.story_flags || {}), last_invest_year: s.year, wsb_wolf_win: true },
               message: '【暴富奇迹！】你赌对了非农数据日的末日期权，一夜之间 $5w 变成了 $25w！截图发在群里被尊称为华尔街之狼，但也有不少人觉得你是个疯狂赌徒敬而远之。'
             };
           } else {
             return {
+              mid_year: true, season_stage: 'h1',
               cash: s.cash - 5, // Lose all
               health: Math.max(0, s.health - 12),
-              story_flags: { ...(s.story_flags || {}), wsb_leek: true },
+              story_flags: { ...(s.story_flags || {}), last_invest_year: s.year, wsb_leek: true },
               message: '【血本无归】期权在归零那刻一文不值...你的 $5w 投资瞬间蒸发。你痛苦地删掉了交易软件。'
             };
           }
@@ -128,7 +134,7 @@ export const tradingEvents: Record<string, GameEvent> = {
         nextEventId: h1ToH2Router,
       },
       {
-        text: '【卖 Covered Call 备兑期权】卖出持仓股票虚值看涨期权，吃权利金利息',
+        text: '【卖 Covered Call 备兑期权】卖出持仓股票虚值看涨期权吃权利金 (占用今年主行动 · 盯盘耗神)',
         costBadge: '需股票 >= $20w',
         condition: (s) => (s.stocks || 0) >= 20,
         effect: (s) => {
@@ -140,26 +146,32 @@ export const tradingEvents: Record<string, GameEvent> = {
           if (calledAway) {
             const calledStocks = Math.min(s.stocks || 20, 20); // 卖飞 $20w 股票
             return {
+              mid_year: true, season_stage: 'h1',
               cash: s.cash + premium + calledStocks,
               stocks: Math.max(0, (s.stocks || 0) - calledStocks),
-              health: Math.max(0, s.health - 3),
-              message: `【股票被 Call 走】正股暴涨击穿行权价！你如期收下 $${premium}w 权利金，但 $${calledStocks}w 核心股票被强制按约定行权卖出折现！看着股票继续暴涨，你拍断大腿 (股票变现 +$${calledStocks}w · 权利金 +$${premium}w)！`
+              health: Math.max(0, s.health - 8),
+              story_flags: { ...(s.story_flags || {}), last_invest_year: s.year },
+              message: `【股票被 Call 走】正股暴涨击穿行权价！你如期收下 $${premium}w 权利金，但 $${calledStocks}w 核心股票被强制按约定行权卖出折现！看着股票继续暴涨，你拍断大腿 (股票变现 +$${calledStocks}w · 权利金 +$${premium}w · 健康 -8)！`
             };
           } else {
             return {
+              mid_year: true, season_stage: 'h1',
               cash: s.cash + premium,
-              message: `【稳收权利金】股价平稳波动未破行权价，你安全收下 $${premium}w 权利金现金流，且持仓一股没少！期权吃利息真香！`
+              health: Math.max(0, s.health - 5),
+              story_flags: { ...(s.story_flags || {}), last_invest_year: s.year },
+              message: `【稳收权利金】股价平稳波动未破行权价，你安全收下 $${premium}w 权利金现金流，且持仓一股没少！持续盯盘Roll仓消耗了一些精力 (健康 -5)。`
             };
           }
         },
         nextEventId: h1ToH2Router,
       },
       {
-        text: '【按兵不动维持仓位】按兵不动：维持目前的仓位组合进入年终结算',
+        text: '【按兵不动维持仓位】关闭券商 App，维持现有仓位继续今年主线',
         effect: (s) => ({
-          message: '你决定什么都不做，做时间的朋友，静静等待跨年的钟声。'
+          story_flags: { ...(s.story_flags || {}), last_invest_year: s.year },
+          message: '你决定什么都不做，做时间的朋友，关上券商 App 继续规划今年主线。'
         }),
-        nextEventId: h1ToH2Router,
+        nextEventId: 'sv_daily_life',
       }
     ]
   },
@@ -619,6 +631,7 @@ export const tradingEvents: Record<string, GameEvent> = {
 
   'nvidia_stock_surge': {
     id: 'nvidia_stock_surge',
+    oncePerLife: true,
     title: '【AI 狂潮暴富】NVDA 英伟达财报暴涨 30%',
     description: '英伟达发布爆表财报！黄教主身穿皮衣宣布 Blackwell 芯片供不应求。全球科技股与大厂 RSU 随着股价飙升狂欢！作为硅谷打工人，你面临个人资产配置调整：',
     choices: [

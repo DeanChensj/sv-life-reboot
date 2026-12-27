@@ -1,5 +1,5 @@
 import type { GameEvent, GameState } from '../../types';
-import { getLevelScaledTC, midYearEventRouter, h1ToH2Router, afterCareerAction, isOpportunityActiveThisYear, isTemporaryOrStudentHousing , gameRandom, o1PassProb, addImpact, hopTargetLevel, hopIsPromotion, resolveHopVisaTransition, landBigTechJob, hasSeen, deductAssets } from './helpers';
+import { getLevelScaledTC, midYearEventRouter, h1ToH2Router, afterCareerAction, isSabbaticalEligible, isTemporaryOrStudentHousing , gameRandom, o1PassProb, addImpact, hopTargetLevel, hopIsPromotion, resolveHopVisaTransition, landBigTechJob, hasSeen, deductAssets } from './helpers';
 import { getTCBreakdown, isCorporateEmployee } from '../../utils/gameStateSelectors';
 import { isPermanentVisa, liquidateStocksToCover, isOwnedHousing } from '../../constants/gameConstants';
 import { isTopTierCSSchool } from '../schoolProfiles';
@@ -535,18 +535,17 @@ export const careerEvents: Record<string, GameEvent> = {
   'sv_daily_life': {
     id: 'sv_daily_life',
     title: '【硅谷日常】年度行动面板与策略规划',
-    description: '又是新的一年。每年湾区都会涌现出不同的限时行业机遇，合理分配你的精力吧！',
+    description: '又是新的一年。合理分配你的精力吧！',
     choices: [
       // 0. 【大厂满5年专属限时机遇：Sabbatical 停薪留职环球放空】在同一大厂连续任职满 5 年必出、一生一次、直接推进赛季并大幅回血
       {
         text: '【限时机遇：大厂 Sabbatical 环球放空】在当前大厂任职满 5 年，申请为期半年的停薪留职放空旅行 (一生一次)',
         costBadge: '花费 $1.5w · 必休半年',
-        condition: (s) => isOpportunityActiveThisYear(s, 'opp_sabbatical') && s.last_limited_opp_year !== s.year,
+        condition: (s) => isSabbaticalEligible(s),
         hideIfUnavailable: true,
         effect: (s) => ({
           mid_year: true,
           season_stage: 'h1',
-          last_limited_opp_year: s.year,
           health: 100,
           charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 3),
           cash: Math.max(0, s.cash - 1.5),
@@ -557,262 +556,6 @@ export const careerEvents: Record<string, GameEvent> = {
           message: '【Sabbatical 环球放空】在大厂连续耕耘满 5 年，你申请了为期半年的 Sabbatical 停薪留职。从冰岛极光到巴厘岛冲浪，你彻底清空了 Slack 告警与 Oncall 噩梦，精神与体力瞬间回满到 100 分 (健康拉满至 100 · 魅力 +3)！'
         }),
         nextEventId: h1ToH2Router,
-      },
-      // 1. 【每年专属动态轮替机遇池】 (每年动态激活 1~2 个专属限时奇遇)
-      {
-        text: '【限时机遇：AI 初创团队挖角】收到前沿 AI 初创公司合伙人发来的直通终面邀请',
-        condition: (s) => isOpportunityActiveThisYear(s, 'opp_cursor_hunt') && !s.laid_off && !!s.job_type && s.job_type !== 'unemployed' && s.job_type !== 'startup_founder' && s.job_type !== 'trader' && s.last_limited_opp_year !== s.year,
-        hideIfUnavailable: true,
-        effect: (s) => {
-          const pass = s.leetcode >= 45 && gameRandom() < 0.65;
-          if (pass) {
-            const newTC = Math.max(s.tc + 6.0, 32.0);
-            // Standard ladder level, at most +1 rung (hopTargetLevel honours the impact gates).
-            // The old '早期核心成员' title normalised to ≥L5, so an L3 jumped two levels (O14).
-            const targetLvl = hopTargetLevel(s);
-            return {
-              mid_year: true, season_stage: 'h1',
-              last_limited_opp_year: s.year,
-              tc: newTC,
-              stocks: (s.stocks || 0) + 15.0,
-              health: Math.max(0, s.health - 12),
-              impact: addImpact(s, 8),
-              is_new_job: true,
-              company: 'startup',
-              job_type: 'startup',
-              level: targetLvl,
-              story_flags: {
-                ...(s.story_flags || {}),
-                cursor_hunt_joined: true
-              },
-              message: `【斩获 AI 初创核心 Offer】你在终面架构评审中征服了创始人团队！以早期核心员工身份加入 AI 初创公司，总包调升至 $${newTC.toFixed(1)}w 并配发 $15.0w 早期期权股权！\n\n【限时奇遇已结算】这次跳槽就是你今年的职业大事，接下来直接进入年终结算。`
-            };
-          }
-          return {
-            mid_year: true, season_stage: 'h1',
-            last_limited_opp_year: s.year,
-            health: Math.max(0, s.health - 10),
-            leetcode: s.leetcode + 4,
-            message: '【初创面试折戟】初创团队对于全栈与底层系统架构要求极高，虽然遗憾未能拿下 Offer，但对前沿技术落地的理解收获颇丰。\n\n【限时奇遇已结算】这场面试已占用了你今年上半年的精力，接下来进入下半年的生活。'
-          };
-        },
-        // A unicorn VP final-round IS your career move for the year (a real job change on
-        // success), not a free bonus — consume the year via h1ToH2Router so the player can't
-        // return to sv_daily_life and immediately fire a SECOND job hop (刷题跳槽) the same year.
-        nextEventId: h1ToH2Router,
-      },
-      {
-        text: '【限时机遇：黑客松夺冠】组队参加斯坦福 TreeHacks 极客马拉松',
-        costBadge: '报名费 $0.5w',
-        condition: (s) => s.age <= 36 && isOpportunityActiveThisYear(s, 'opp_treehacks') && s.cash >= 0.5 && s.last_limited_opp_year !== s.year,
-        hideIfUnavailable: true,
-        effect: (s) => {
-          const win = gameRandom() < (0.15 + s.leetcode / 600);
-          return win
-            ? {
-                last_limited_opp_year: s.year,
-                cash: s.cash - 0.5 + 8, // entry fee (costBadge) is paid win or lose; prize $8w on top
-                leetcode: s.leetcode + 10,
-                charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 3),
-                impact: addImpact(s, 8),
-                story_flags: { ...(s.story_flags || {}), last_treehacks_year: s.year },
-                message: '【Hackathon 夺冠】比赛通宵 48 小时！你们的 Demo 拿下了全场总冠军！硅谷顶级天使投资人现场开出 $30w 支票支持团队继续研发，作为核心开发你分到了 $8w！\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：'
-              }
-            : {
-                last_limited_opp_year: s.year,
-                cash: s.cash - 0.5,
-                health: Math.max(0, s.health - 15),
-                leetcode: s.leetcode + 8,
-                story_flags: { ...(s.story_flags || {}), last_treehacks_year: s.year },
-                message: '【Hackathon 陪跑】连续通宵两天喝了 8 罐红牛，虽然Demo演示时服务器崩溃没拿奖，但你结识了一群技术极客。\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：'
-              };
-        },
-        nextEventId: 'sv_daily_life',
-      },
-      {
-        // 真·机遇(替换浮夸的飞行执照):big_tech 内部孵化器 0→1 立项。pitch 抢名额,赌一把。
-        text: '【限时机遇：内部孵化器立项】公司开放 0→1 内部孵化名额，你带点子去 pitch 抢立项',
-        condition: (s) => isOpportunityActiveThisYear(s, 'opp_incubator') && s.job_type === 'big_tech' && !s.laid_off && s.last_limited_opp_year !== s.year,
-        hideIfUnavailable: true,
-        effect: (s) => {
-          const win = gameRandom() < Math.min(0.7, 0.3 + (s.leetcode / 300) + ((s.impact || 0) / 200) + ((s.network || 10) / 300));
-          return win
-            ? { mid_year: true, season_stage: 'h1', last_limited_opp_year: s.year, tc: s.tc + 2, impact: addImpact(s, 10), health: Math.max(0, s.health - 6), story_flags: { ...(s.story_flags || {}), last_incubator_year: s.year }, message: '【立项成功】你的 pitch 打动了评委会，拿到 headcount 与预算亲手孵化一个 0→1 项目！高层能见度与影响力大涨（但从此背上交付压力）。\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：' }
-            : { mid_year: true, season_stage: 'h1', last_limited_opp_year: s.year, leetcode: Math.min(100, s.leetcode + 3), health: Math.max(0, s.health - 4), story_flags: { ...(s.story_flags || {}), last_incubator_year: s.year }, message: '【立项惜败】孵化名额竞争激烈，你的提案遗憾出局，但打磨 pitch 与原型的过程让你技术见识长进不少。\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：' };
-        },
-        nextEventId: h1ToH2Router,
-      },
-      {
-        // 真·机遇(替换浮夸的私人飞行):抢风口 reskill。带成功率——踩中风口大赚,没踩中也长了底子。
-        text: '【限时机遇：抢风口 reskill】新技术浪潮爆发，自费报训练营恶补技术吃到风口红利',
-        costBadge: '学费 $1.5w',
-        condition: (s) => isOpportunityActiveThisYear(s, 'opp_reskill_wave') && s.cash >= 1.5 && !!s.job_type && s.job_type !== 'unemployed' && s.last_limited_opp_year !== s.year,
-        hideIfUnavailable: true,
-        effect: (s) => {
-          const caught = gameRandom() < Math.min(0.75, 0.45 + (s.leetcode / 400) + ((s.luck || 20) / 400));
-          return caught
-            ? { mid_year: true, season_stage: 'h1', last_limited_opp_year: s.year, cash: s.cash - 1.5, leetcode: Math.min(100, s.leetcode + 12), impact: addImpact(s, 6), tc: s.tc + 1, health: Math.max(0, s.health - 4), story_flags: { ...(s.story_flags || {}), last_reskill_year: s.year }, message: '【踩中风口】你抢先补齐了最热的技能栈，恰好赶上业务转向，成了组里稀缺的风口人才，技术与影响力双丰收！\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：' }
-            : { mid_year: true, season_stage: 'h1', last_limited_opp_year: s.year, cash: s.cash - 1.5, leetcode: Math.min(100, s.leetcode + 5), health: Math.max(0, s.health - 4), story_flags: { ...(s.story_flags || {}), last_reskill_year: s.year }, message: '【风口没吃到】训练营结业时热度已过，新技能一时没用武之地，但底子还是扎实了几分，不算白学。\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：' };
-        },
-        nextEventId: h1ToH2Router,
-      },
-      {
-        // 真·机遇(替换浮夸的赛道日):startup 员工的期权 Tender Offer 套现窗口。现金给得克制(只兑一角)。
-        text: '【限时机遇：期权 Tender Offer】公司开放老股回购窗口，早期期权终于能兑现一角',
-        condition: (s) => isOpportunityActiveThisYear(s, 'opp_tender_offer') && s.job_type === 'startup' && !s.laid_off && s.last_limited_opp_year !== s.year,
-        hideIfUnavailable: true,
-        effect: (s) => ({
-          mid_year: true, season_stage: 'h1',
-          last_limited_opp_year: s.year,
-          cash: s.cash + 5,
-          health: Math.min(100, s.health + 3),
-          story_flags: { ...(s.story_flags || {}), last_tender_year: s.year },
-          message: '【落袋一角】赶上公司老股 Tender Offer 回购窗口，你卖掉一小部分早期期权，把纸面财富兑现了 +$5w，给生活添了点确定性（大头继续押未来 exit）。\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：'
-        }),
-        nextEventId: h1ToH2Router,
-      },
-      {
-        text: '【限时机遇：科技狂欢】前往内华达沙漠参加火人节 (Burning Man) 极客大迁徙',
-        costBadge: '花费 $1.2w',
-        condition: (s) => isOpportunityActiveThisYear(s, 'opp_burning_man') && s.cash >= 1.2 && s.last_limited_opp_year !== s.year,
-        hideIfUnavailable: true,
-        effect: (s) => ({
-          last_limited_opp_year: s.year,
-          cash: s.cash - 1.2,
-          health: Math.min(100, s.health + 10),
-          charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 4),
-          luck: Math.min(99, (s.luck || 20) + 8),
-          story_flags: {
-            ...(s.story_flags || {}),
-            last_burning_man_year: s.year
-          },
-          message: '【火人节洗礼】你在黑石城沙漠参加了 Burning Man，虽然风沙与昼夜狂欢有些耗费体力，但灵性觉醒彻底清空了精神内耗，并结识了一批硅谷前沿极客！\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：'
-        }),
-        nextEventId: 'sv_daily_life',
-      },
-      {
-        text: '【限时机遇：沙丘路私享会】受邀参加 Sand Hill Road 闭门华人天使投资人沙龙',
-        costBadge: '门票 $1.0w',
-        condition: (s) => isOpportunityActiveThisYear(s, 'opp_sand_hill_salon') && (s.cash + (s.stocks || 0)) >= 150 && s.cash >= 1.0 && s.last_limited_opp_year !== s.year,
-        hideIfUnavailable: true,
-        effect: (s) => ({
-          last_limited_opp_year: s.year,
-          cash: s.cash - 1.0,
-          charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 4),
-          network: Math.min(100, (s.network || 10) + 6), // "拓展顶层人脉/结识VC" now actually grants network
-          luck: Math.min(99, (s.luck || 20) + 3),
-          story_flags: {
-            ...(s.story_flags || {}),
-            last_sand_hill_year: s.year
-          },
-          message: '【拓展顶层人脉】在沙丘路红木私宅里结识了数位顶级 VC 合伙人与独角兽创始人，手握核心行业内幕与优质天使跟投名额！\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：'
-        }),
-        nextEventId: 'sv_daily_life',
-      },
-      {
-        text: '【限时机遇：硅谷朝圣】抢购 Nvidia GTC 大会 VIP 门票进场见黄仁勋',
-        costBadge: 'VIP门票 $1.5w',
-        condition: (s) => isOpportunityActiveThisYear(s, 'opp_gtc_nvidia') && s.cash >= 1.5 && s.last_limited_opp_year !== s.year,
-        hideIfUnavailable: true,
-        effect: (s) => ({
-          last_limited_opp_year: s.year,
-          cash: s.cash - 1.5,
-          charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 5),
-          luck: Math.min(99, (s.luck || 20) + 12),
-          story_flags: {
-            ...(s.story_flags || {}),
-            last_gtc_year: s.year
-          },
-          message: '【参加 GTC】你在 GTC 大会前排拿到了黄仁勋签名的黑色皮衣同款折扇！接下来的投资和求职将获得强运加持！\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：'
-        }),
-        nextEventId: 'sv_daily_life',
-      },
-      {
-        text: '【限时机遇：漏洞赏金】深挖大厂分布式基础设施 Zero-Day 漏洞获取 Bug Bounty 奖金',
-        condition: (s) => isOpportunityActiveThisYear(s, 'opp_zero_day_bounty') && s.leetcode >= 35 && s.last_limited_opp_year !== s.year,
-        hideIfUnavailable: true,
-        effect: (s) => {
-          const success = gameRandom() < 0.35;
-          return success
-            ? { last_limited_opp_year: s.year, cash: s.cash + 8, leetcode: s.leetcode + 5, impact: addImpact(s, 6), message: '【提交漏洞】安全部门确认了你提交的高危提权漏洞！向你的账户汇入了 $8w 漏洞赏金！\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：' }
-            : { last_limited_opp_year: s.year, health: Math.max(0, s.health - 8), message: '【提交漏洞】安全团队回应称这是“预期设计 (Works as Intended)”，白白研究了三天。\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：' };
-        },
-        nextEventId: 'sv_daily_life',
-      },
-      {
-        text: '【限时机遇：自媒体爆款】深度测评爆火 AI 开源模型并发布顶流视频',
-        costBadge: '制作成本 $0.8w',
-        condition: (s) => isOpportunityActiveThisYear(s, 'opp_viral_ai_video') && s.cash >= 0.8 && s.last_limited_opp_year !== s.year,
-        hideIfUnavailable: true,
-        effect: (s) => {
-          const winRate = 0.40 + ((s.charm || 10) / 50) + ((s.luck || 20) / 500);
-          const isViral = gameRandom() < Math.min(0.85, winRate);
-          return isViral
-            ? {
-                last_limited_opp_year: s.year,
-                cash: s.cash + 3.5,
-                health: Math.max(0, s.health - 5),
-                charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 4),
-                impact: addImpact(s, 4),
-                message: '【测评爆火】你连续肝夜剪出的 AI Agent 深度评测视频在 YouTube 和小红书大爆！收割了 $4.3w 广告赞助 (净赚 $3.5w)！\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：'
-              }
-            : {
-                last_limited_opp_year: s.year,
-                cash: s.cash - 0.8,
-                health: Math.max(0, s.health - 5),
-                charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 2),
-                message: '【流量平平】视频遭遇了平台算法限流，虽然熬夜没能回本，但积累了宝贵的自媒体剪辑与运营经验。\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：'
-              };
-        },
-        nextEventId: 'sv_daily_life',
-      },
-      {
-        text: '【限时机遇：捡漏投资房】参与东湾法拍独栋房捡漏拍卖，获取稳健被动租金',
-        costBadge: '首付 $20w',
-        condition: (s) => isOpportunityActiveThisYear(s, 'opp_foreclosure_deal') && (s.cash + (s.stocks || 0)) >= 20 && (s.rental_income || 0) < 10 && s.last_limited_opp_year !== s.year,
-        hideIfUnavailable: true,
-        effect: (s) => ({
-          last_limited_opp_year: s.year,
-          ...deductAssets(s, 20), // condition admits cash+stocks ≥ 20 → never drive cash negative, liquidate stocks for the shortfall
-          rental_income: (s.rental_income || 0) + 2.5,
-          investment_properties: [...(s.investment_properties || []), '东湾法拍翻新独立屋'],
-          story_flags: {
-            ...(s.story_flags || {}),
-            bought_foreclosure_house: true
-          },
-          message: '【成功拍下法拍房】你在 Courthouse 拍卖中以超低折扣拿下东湾翻新独立屋！快速完成招租，每年产生 +$2.5w 净被动租金现金流！\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：'
-        }),
-        nextEventId: 'sv_daily_life',
-      },
-      {
-        text: '【限时机遇：天使跟投】前同事明星 AI 团队启动 Seed 轮，以天使投资人身份入局',
-        costBadge: '出资 $10w',
-        condition: (s) => isOpportunityActiveThisYear(s, 'opp_angel_invest') && s.cash >= 10 && s.last_limited_opp_year !== s.year,
-        hideIfUnavailable: true,
-        effect: (s) => {
-          const success = gameRandom() < 0.45;
-          return success
-            ? {
-                last_limited_opp_year: s.year,
-                cash: s.cash - 10,
-                stocks: (s.stocks || 0) + 40,
-                story_flags: {
-                  ...(s.story_flags || {}),
-                  last_angel_invest_year: s.year
-                },
-                message: '【天使投资神话】该 AI 团队仅用 6 个月便斩获红杉 A 轮领投！公司估值暴涨 5 倍，你的天使股份价值跃升至 $40w！\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：'
-              }
-            : {
-                last_limited_opp_year: s.year,
-                cash: s.cash - 10,
-                story_flags: {
-                  ...(s.story_flags || {}),
-                  last_angel_invest_year: s.year
-                },
-                message: '【天使投资沉淀】初创项目在激烈内卷中遭遇巨头降维打击，资金正在艰难摸索 PMF 转型，暂未实现估值爆发。\n\n【限时奇遇已结算】接下来请在下方规划你本年度的核心职场与生活重心：'
-              };
-        },
-        nextEventId: 'sv_daily_life',
       },
       {
         text: '【初创生死发版】通宵配合 VC 尽调与产品上线，为公司千万级融资做技术背书',
@@ -835,6 +578,7 @@ export const careerEvents: Record<string, GameEvent> = {
         text: '【提前上岸 · 主动退休】已上岸且攒够 $150w+，宣布告别内卷、提前退休安享余生',
         reqBadge: '需永久身份 + 流动资产 >= $150w',
         condition: (s) => isPermanentVisa(s.visa) && (s.cash + (s.stocks || 0)) >= 150 && s.status === 'playing',
+        hideIfUnavailable: true,
         effect: (s) => ({
           status: 'retired',
           message: `你在 ${s.age} 岁做出了清醒而勇敢的决定：手握 $${(s.cash + (s.stocks || 0)).toFixed(1)}w 资产、身份再无后顾之忧，你主动从硅谷的内卷跑步机上下车。不必再看 Perf、排期与 Manager 的脸色，余生由你自己定义。`,
@@ -859,21 +603,21 @@ export const careerEvents: Record<string, GameEvent> = {
         // 避免旧写法 midYearEventRouter(s) 直接产出 H1 事件后状态机再插一个 → 双 H1)。
          nextEventId: (s) => h1ToH2Router(s),
        },
-       // 【向上管理 · 攒政治资本】big_tech 专属年度招式:把一年花在向上管理而非写代码上,换软实力
-       // (charm/network — Staff+ 晋升与内推的门槛),但技术手生 (leetcode-5) 且政治内耗 (health-5)。
-       // 刻意不加 impact/tc(不产出可见业绩)。晋升 roll 对 charm/network 有 min() 硬顶、且 leetcode 门槛
-       // (65-80) 不因此降低,故买不来 L6+ 晋升——它只是资深"政治线"的差异化打法,而非速升捷径。
+       // 【向上管理 · 攒政治资本】L5+ 北美大厂专属年度招式：经营汇报、1:1 与跨组影响力，
+       // 直接产出可见的 Impact (+5) 与软实力，代价是技术手生 (leetcode -5) 与政治内耗 (health -5)。
        {
-         text: '【向上管理 · 攒政治资本】少写代码，多做 1:1 与汇报，经营向上管理与跨组关系',
-         reqBadge: '限北美大厂在职',
-         condition: (s) => s.job_type === 'big_tech' && !s.laid_off,
+         text: '【向上管理 · 攒政治资本】少写代码，多做汇报与跨组对齐 (核心影响力 +5 · 人脉提升 · 算法 -5 · 健康 -5)',
+         reqBadge: '限北美大厂 L5+ 在职',
+         condition: (s) => s.job_type === 'big_tech' && !s.laid_off && ['L5 (Senior)', 'L6 (Staff)', 'L7 (Senior Staff)', 'L8 (Principal)'].includes(normalizeLevel(s.level, s) || ''),
+         hideIfUnavailable: true,
          effect: (s) => ({
            mid_year: true, season_stage: 'h1',
+           impact: addImpact(s, 5),
            charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 3),
            network: Math.min(100, (s.network || 10) + 5),
            leetcode: Math.max(0, s.leetcode - 5),
            health: Math.max(0, s.health - 5),
-           message: '【向上管理】你把这一年的精力从硬产出转向经营关系：精修 perf packet、勤刷 1:1、在跨组会议上刷脸拉盟友。政治资本(魅力与人脉)稳步累积，但久疏算法手也生了，办公室政治本身也颇为内耗。'
+           message: '【向上管理】你把这一年的精力转向精修 perf packet、勤刷 1:1、在跨组评审里刷脸拉盟友。核心影响力 (+5) 与人脉资本稳步累积，但久疏算法手也生了 (-5)，办公室政治也颇为内耗 (-5 健康)。'
          }),
          nextEventId: (s) => h1ToH2Router(s),
        },
@@ -882,6 +626,7 @@ export const careerEvents: Record<string, GameEvent> = {
          text: '【疯狂内卷】拼命加班冲 Perf，争取加薪与升职',
          reqBadge: '需在职状态',
         condition: (s) => !!s.job_type && s.job_type !== 'unemployed' && s.job_type !== 'trader' && s.job_type !== 'startup_founder' && !s.laid_off,
+        hideIfUnavailable: true,
         effect: (s) => {
           // Fall back to the all-time peak rank before hitting the L3 floor: an unmapped job
           // title must never silently demote a senior (this path WRITES a new level). The
@@ -958,6 +703,7 @@ export const careerEvents: Record<string, GameEvent> = {
         // Employed-only: the unemployed (laid_off / gap-year job_type 'unemployed') re-enter via
         // job_hunt / 【结束 Gap Year：重返职场】, not the in-job hop grind.
         condition: (s) => !s.laid_off && !!s.job_type && s.job_type !== 'unemployed' && s.job_type !== 'trader' && s.job_type !== 'startup_founder',
+        hideIfUnavailable: true,
         effect: (s) => {
           const isKingOfRoll = s.trait_title === '卷王之王';
           const drain = isKingOfRoll ? 6 : 12;
@@ -1112,7 +858,7 @@ export const careerEvents: Record<string, GameEvent> = {
         // mobility to a separate core org is a big-company mechanic (redundant for an
         // ai_research lab employee who is already frontier-AI, and cn_tech/startup have
         // no such internal-transfer system).
-        condition: (s) => !s.laid_off && s.job_type === 'big_tech' && (!s.story_flags?.last_transfer_year || (s.year - Number(s.story_flags.last_transfer_year)) >= 3),
+        condition: (s) => !s.laid_off && s.job_type === 'big_tech' && (!s.story_flags?.last_transfer_year || (s.year - Number(s.story_flags.last_transfer_year)) >= 3) && (Boolean(s.story_flags?.pip_warning) || ['meta', 'amazon', 'tiktok'].includes(s.company || '') || (s.age - (s.job_start_age ?? s.age)) >= 2),
         hideIfUnavailable: true,
         effect: (s) => ({
           story_flags: { ...(s.story_flags || {}), annual_action: 'transfer' },
@@ -1124,6 +870,7 @@ export const careerEvents: Record<string, GameEvent> = {
         text: '【拓展副业】探索第二曲线 (微型SaaS/专家顾问/自媒体/实体合伙)',
         reqBadge: '需在职状态',
         condition: (s) => !s.laid_off && s.job_type !== 'unemployed' && s.job_type !== 'trader' && s.job_type !== 'startup_founder' && !s.story_flags?.side_hustle_canceled,
+        hideIfUnavailable: true,
         effect: () => ({ message: '你梳理了自己的核心技能与业余时间，准备在硅谷拓展属于自己的第二曲线副业！' }),
         nextEventId: 'side_hustle_hub',
       },
@@ -1133,15 +880,14 @@ export const careerEvents: Record<string, GameEvent> = {
       // grouped for readability only (pure array order, no mechanic change):
       // 年度主线重心 → 生活与资产 → 职业转型 → 待业/Gap Year.
 
-      // --- 年度主线重心 (续)：投资 / 社交 / 躺平 (与上方 内卷 / 刷题 / 副业 同属年度精力分配) ---
+      // --- 年度主线重心 (续)：投资调仓 (不耗年/不扣血，每年限 1 次) / 社交 ---
       {
-        text: '【投资理财】研究美股财报与大盘，寻找重仓暴富机会',
-        reqBadge: '需现金 >= $15w',
-        condition: (s) => s.cash >= 15 && s.job_type !== 'trader',
-        effect: (s) => ({
-          mid_year: true, season_stage: 'h1',
-          health: Math.max(0, s.health - 15),
-          message: '今年你花了大把时间盯盘、听财报电话会，试图在股市中加速财务自由！'
+        text: '【投资理财】打开券商账户调仓或小搏期权 (常规调仓不耗年/不扣血 · 每年限 1 次)',
+        reqBadge: '需现金或股票 >= $10w',
+        condition: (s) => (s.cash >= 10 || (s.stocks || 0) >= 10) && s.job_type !== 'trader' && s.story_flags?.last_invest_year !== s.year,
+        hideIfUnavailable: true,
+        effect: () => ({
+          message: '你打开券商账户，查看现金与股票仓位（常规调仓不耗费年度精力，每年限操作一次）。'
         }),
         nextEventId: 'stock_market_annual_gamble',
       },
@@ -1172,6 +918,7 @@ export const careerEvents: Record<string, GameEvent> = {
         text: '【离职全职 Day Trader】凭 $50w 本金与美籍/绿卡自由身全职操盘',
         reqBadge: '需美籍/绿卡 + 现金 >= $50w',
         condition: (s) => (s.visa === '绿卡' || s.visa === '公民') && s.cash >= 50 && s.job_type !== 'trader' && s.job_type !== 'startup_founder',
+        hideIfUnavailable: true,
         effect: (_s) => ({
           // Career transitions consume the year's action, so they MUST set mid_year — without
           // it h1ToH2Router's master gate fails and the whole transition year skips H1 AND H2.
@@ -1189,6 +936,7 @@ export const careerEvents: Record<string, GameEvent> = {
         text: '【离职全职 AI/科技创业】拒绝大厂打工，前往 Sand Hill Road (沙丘路) 寻找 VC 融资',
         reqBadge: '需美籍/绿卡/O-1 或现金 >= $45w',
         condition: (s) => ((s.visa === '绿卡' || s.visa === '公民' || s.visa === 'O1 (杰出人才)') || s.cash >= 45) && s.job_type !== 'trader' && s.job_type !== 'startup_founder' && s.story_flags?.last_founder_pitch_year !== s.year,
+        hideIfUnavailable: true,
         effect: (s) => ({ mid_year: true, season_stage: 'h1' as const, story_flags: { ...(s.story_flags || {}), last_founder_pitch_year: s.year }, message: '你拒绝了稳健的大厂打工路，带着商业计划书与技术原型，踏上硅谷天使轮路演舞台！' }),
         nextEventId: 'founder_angel_pitch',
       },
@@ -2043,6 +1791,7 @@ export const careerEvents: Record<string, GameEvent> = {
 
   'meta_tlm': {
     id: 'meta_tlm',
+    oncePerLife: true,
     title: '【卷王之王】Meta TLM 极限狂飙',
     description: '在 Meta，你不进则退。当上 Tech Lead Manager 后，手下管着 5 个人，每天被拉进无数个群，晚上 11 点还在回复印度总监的邮件。',
     choices: [
@@ -2074,6 +1823,7 @@ export const careerEvents: Record<string, GameEvent> = {
 
   'meta_reorg_manager_left': {
     id: 'meta_reorg_manager_left',
+    oncePerLife: true,
     title: '【重组风暴】Manager 突然 Pursuing New Opportunities',
     description: '周一例行 All-hands 会议上，你的直属 Manager 突然宣布离职。新调来的 Manager 对你过去半年的成果完全不了解，把你正在负责的核心项目划给了他的亲信...',
     choices: [
@@ -2092,6 +1842,7 @@ export const careerEvents: Record<string, GameEvent> = {
 
   'apple_vision_pro_demo': {
     id: 'apple_vision_pro_demo',
+    oncePerLife: true,
     title: '【空间计算】公司全面发力 Vision Pro 空间应用开发',
     description: '苹果发布 Vision Pro 后，VP 要求团队立刻将主站应用重构为空间计算版本。你拿到了组里唯一一台试用设备。',
     choices: [
@@ -2158,6 +1909,7 @@ export const careerEvents: Record<string, GameEvent> = {
 
   'high_level_reorg_domain_loss': {
     id: 'high_level_reorg_domain_loss',
+    oncePerLife: true,
     title: '【高阶重组】VP 换人导致 Architecture 推翻，Domain Knowledge 清零',
     description: '公司高层爆发权斗，新上任的 VP 带来了自己的亲信。你带领团队搭建了三年的核心系统架构被宣布“全盘废弃，全面拥抱新架构”！多年积累的领域知识 (Domain Knowledge) 一夕沉没...',
     choices: [
@@ -2176,6 +1928,7 @@ export const careerEvents: Record<string, GameEvent> = {
 
   'midlife_management_pivot': {
     id: 'midlife_management_pivot',
+    oncePerLife: true,
     title: '【35岁中年危机】管理岗转型与 IC 路线抉择',
     description: '年过 35，组里新招的 00 后应届生全是会用 Vibecoding 和 AI Agent 的效率怪兽！高层推行“扁平化去除中层管理”，大老板找你谈话：要求你转型 EM 承担背指标背 PIP 的角色，或者继续做 IC 但带头做 AI 转型！',
     choices: [
@@ -2206,6 +1959,7 @@ export const careerEvents: Record<string, GameEvent> = {
 
   'influencer_vp_drama': {
     id: 'influencer_vp_drama',
+    oncePerLife: true,
     title: '【组织震荡】公司空降百万粉自媒体网红担任业务线 VP',
     description: '管理层为了追求“AI 时代的品牌破圈”，从外部重金空降了一位拥有百万粉丝的小红书/LinkedIn 科技网红出任你们业务线 VP。新官上任三把火：不仅把所有周会改成全员直播录播客，还要求技术组全部配合他的“营销概念 Demo”，引发老工程师群体强烈不满...',
     choices: [
@@ -2252,6 +2006,7 @@ export const careerEvents: Record<string, GameEvent> = {
 
   'ai_disruption_existential': {
     id: 'ai_disruption_existential',
+    oncePerLife: true,
     title: '【AI 冲击危机】部门底层代码被 AI Agent 全面重构',
     description: '公司全员接入最新的自研代码大模型！你过去写了 5 年的 Java/C++ 中台系统被 AI Agent 在 10 分钟内全自动用 Rust 重构并部署完成。VP 宣布部门将“精简 30% 传统开发人员”。',
     choices: [
@@ -2924,6 +2679,7 @@ export const careerEvents: Record<string, GameEvent> = {
 
   'empty_promotion_promise': {
     id: 'empty_promotion_promise',
+    oncePerLife: true,
     title: '【职场博弈】老板的画饼神功与年底升职卡位',
     description: '年中 1-on-1 时老板拍着胸脯向你保证：“只要你把这个没人愿意接的 Legacy 屎山架构啃下来，年底 Promo 优先推你！”然而到了年底评审会，老板满脸无奈地叹气：“今年委员会 Headcount 极其惨烈，明年肯定优先推你...”',
     choices: [
@@ -2977,6 +2733,7 @@ export const careerEvents: Record<string, GameEvent> = {
 
   'multi_timezone_calendar_hell': {
     id: 'multi_timezone_calendar_hell',
+    oncePerLife: true,
     title: '【跨国协作】跨时区日历地狱与日夜颠倒',
     description: '公司大力推行全球矩阵协作，你的日历被排成了跨时区噩梦：早上 7:30 对接欧洲团队，下午对齐加州总部，深夜 11 点和亚洲研发中心开 Architecture Review。一天跨越三个半球，睡眠彻底碎成粉末...',
     choices: [
@@ -3410,6 +3167,7 @@ export const careerEvents: Record<string, GameEvent> = {
 
   'snack_perks_downgrade': {
     id: 'snack_perks_downgrade',
+    oncePerLife: true,
     title: '【福利降级之痛】大厂 Micro-Kitchen 寒冬与打包盒消失',
     description: '公司最新出台“降本增效 (Cost Optimization)”新政：免费晚餐取消外带打包盒以防“羊毛党”，Micro-Kitchen 里的奢华冷萃与高级酸奶被全面降级为 Costco 杂牌苏打水，连周五免费按摩福利都被无情砍掉。全司内网论坛与 Slack `#rant` 频道瞬间被破防的工程师们攻陷……',
     choices: [

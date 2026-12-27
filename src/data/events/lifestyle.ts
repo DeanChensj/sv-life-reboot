@@ -305,6 +305,7 @@ export const lifestyleEvents: Record<string, GameEvent> = {
 
   'boardgame_dating': {
     id: 'boardgame_dating',
+    oncePerLife: true,
     title: '【桌游相亲】狼人杀与剧本杀交友局',
     description: '周末你被朋友拉去参加南湾的百人桌游大群局。名义上是玩剧本杀和狼人杀，实际上是大型单身男女相亲局。',
     choices: [
@@ -350,6 +351,7 @@ export const lifestyleEvents: Record<string, GameEvent> = {
 
   'bay_area_heart_signal': {
     id: 'bay_area_heart_signal',
+    oncePerLife: true,
     title: '【湾区恋综】受邀录制湾区版《心动的信号》',
     description: '凭借出众的高颜值魅力与优秀的行业背景，你收到了小红书与头部华人 MCN 联合打造的现象级恋综《心动的信号·硅谷篇》男神/女神首发嘉宾邀约！录制地点在 Los Altos 山顶豪华独栋别墅，同组嘉宾包括斯坦福美女博主、沙丘路年轻 VC 合伙人与大厂 L6 架构师...',
     choices: [
@@ -413,6 +415,7 @@ export const lifestyleEvents: Record<string, GameEvent> = {
 
   'ex_wedding_invite': {
     id: 'ex_wedding_invite',
+    oncePerLife: true,
     title: '【前任喜帖】红色炸弹与青春落幕',
     description: '周末你收到了一份精致的电子请柬。你曾经暧昧过/交往过的前任下个月要在 Napa 酒庄举办盛大婚礼了。',
     choices: [
@@ -432,6 +435,7 @@ export const lifestyleEvents: Record<string, GameEvent> = {
 
   'ex_1point3acres_expose': {
     id: 'ex_1point3acres_expose',
+    oncePerLife: true,
     title: '【避雷爆料】一亩三分地情感版爆料帖：“湾区某大厂 L5 避雷全纪录”',
     description: '深夜微信群被一条一亩三分地热帖刷屏，标题赫然写着《湾区某大厂 L5 避雷，分手抢搬家具 + AA 小费极品全纪录》。帖子附带了匿名聊天记录截图与你特征极度明显的描述，瞬时冲上了论坛热榜第一！',
     choices: [
@@ -506,6 +510,7 @@ export const lifestyleEvents: Record<string, GameEvent> = {
 
   'ikea_furniture_fight': {
     id: 'ikea_furniture_fight',
+    oncePerLife: true,
     title: '【组装家具】周末宜家家具大战与感情考验',
     description: '为了布置温馨的小家，周末你和伴侣去 IKEA 买了一个巨型衣柜。回到家后，面对一堆木板和毫无逻辑的说明书，气氛变得十分焦灼。',
     choices: [
@@ -530,6 +535,7 @@ export const lifestyleEvents: Record<string, GameEvent> = {
 
   'pickleball_networking': {
     id: 'pickleball_networking',
+    oncePerLife: true,
     title: '【球场社交】Pickleball 匹克球高端局',
     description: '最近湾区不流行高尔夫了，所有人都在打匹克球。你的朋友拉你去参加一个高端局，据说有很多投资人和大厂 Director。',
     choices: [
@@ -597,93 +603,9 @@ export const lifestyleEvents: Record<string, GameEvent> = {
     ]
   },
 
-  'rock_climbing_event': {
-    id: 'rock_climbing_event',
-    title: '【湾区潮流】Movement 抱石馆的黑标大佬',
-    description: '周末你穿上始祖鸟，来到了 Sunnyvale 的 Movement 抱石馆。馆里到处都是身穿 Lululemon 和始祖鸟黑标的硅谷码农在研究 V4/V5 路线。',
-    choices: [
-      {
-        text: '【挑战 V5 硬核路线】挑战 V5 难度黑点路线，体验攀岩硬核快感',
-        // 纯运动路线的独特边:比"搭讪"的失败兜底(health+20/charm+2)更高的 health 与一份"心流"luck,
-        // 让不想社交的玩家有明确理由选它,而非被搭讪的失败分支软支配。
-        effect: (s) => ({
-          health: Math.min(100, s.health + 25),
-          charm: Math.min(s.max_charm ?? 25, s.charm + 3),
-          luck: Math.min(99, (s.luck || 0) + 5),
-          message: '你顶住了侧拉与脚尖 Hook 挂墙，成功 Top out 登顶！前臂酸痛，但攀爬时的极致专注让你进入心流，心理压力一扫而空，神清气爽、连手感与运气都好了起来！'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【与旁边脱下镁粉袋】与旁边脱下镁粉袋的老哥交流动态跳跃 (尝试搭讪拓展人脉)',
-        effect: (s) => {
-          const win = gameRandom() < 0.45;
-          const isUnemployed = s.job_type === 'unemployed' || s.laid_off;
-          const canLandJob = !isUnemployed || s.leetcode >= 45 || (s.network || 0) >= 30;
-          if (win && isUnemployed && !canLandJob) {
-            return {
-              charm: Math.min(s.max_charm ?? 25, s.charm + 4),
-              health: Math.min(100, s.health + 15),
-              message: '老哥极为欣赏你的解题节奏并为你推荐了 AI 团队面试，可惜你长期没练算法没能通过白板面试。'
-            };
-          }
-          if (win && !isUnemployed) {
-            return {
-              network: Math.min(100, (s.network || 0) + 5),
-              charm: Math.min(s.max_charm ?? 25, s.charm + 4),
-              health: Math.min(100, s.health + 15),
-              message: '聊了几句才发现对方是隔壁 AI 巨头的 Principal Architect！老哥非常欣赏你的解题节奏，加了微信说以后有合适的坑第一时间叫你——人脉圈子扩大了！'
-            };
-          }
-          const hire = landBigTechJob(s, 20);
-          return win
-            ? {
-                ...hire,
-                charm: Math.min(s.max_charm ?? 25, s.charm + 4),
-                health: Math.min(100, s.health + 15),
-                message: `聊了几句才发现对方是隔壁 AI 巨头的 Principal Architect！老哥非常欣赏你的解题节奏，直通推荐你去了核心 AI 算力架构团队 (定级 ${hire.level} · 总包 ${hire.tc}w)！`
-              }
-            : {
-                health: Math.min(100, s.health + 20),
-                charm: Math.min(s.max_charm ?? 25, s.charm + 2),
-                message: '老哥热情地向你分享了他的动态挂脚技巧，你们加了 Strava 好友，约定下周末继续来刷 V5 路线。'
-              };
-        },
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
-  'tennis_networking': {
-    id: 'tennis_networking',
-    title: '【湾区精英】Cupertino 网球场双打局',
-    description: '周六加州阳光明媚，你带着 Babolat 拍子来到了 Cupertino 的网球场。几位大厂 Senior 与 Startup Founder 正好缺一个双打搭档...',
-    choices: [
-      {
-        text: '【轰出强力发球】轰出 100mph 强力发球，以绝对实力统治比赛',
-        effect: (s) => ({
-          health: Math.min(100, s.health + 20),
-          charm: Math.min(s.max_charm ?? 25, s.charm + 4),
-          network: Math.min(100, (s.network || 10) + 3), // match the "拉进高端俱乐部群" flavor
-          message: '你的正手上旋与发球统治了全场！球友们直呼“湾区费德勒”，纷纷拉你进南湾高端网球俱乐部群，相亲与社交胜率大增！'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【打温和拉球】打温和拉球，场下与搭档畅聊 AI 风口与美股',
-        effect: (s) => ({
-          cash: s.cash + 4,
-          health: Math.min(100, s.health + 10),
-          charm: Math.min(s.max_charm ?? 25, s.charm + 2),
-          message: '打完球后大家在场边喝电解质水，搭档大佬随口指点了你几只算力概念股，你果断跟进，随后获得了 $4w 美金的短期投资回报！'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
   'bay_area_hiking': {
     id: 'bay_area_hiking',
+    oncePerLife: true,
     title: '【硅谷仪式感】Fremont Mission Peak 登顶拔剑',
     description: '周末清晨，你被朋友拉去 Fremont 的 Mission Peak 徒步。面对 6 英里无遮挡的大斜坡与湾区烈日，你一步步迈向山顶那根著名的“拔剑柱” (Mission Peaker)...',
     choices: [
@@ -709,6 +631,7 @@ export const lifestyleEvents: Record<string, GameEvent> = {
 
   'tahoe_ski_blizzard': {
     id: 'tahoe_ski_blizzard',
+    oncePerLife: true,
     title: '【冬日浩劫】 Tahoe 暴雪警报与 I-80 公路 9 小时生死大堵车',
     description: '周五下午 3:15，Slack 上的 #skiing 频道与微信群全炸了：“Tahoe 今晚开大雪，明早 Pow 天雪质爆满！”你急忙合上电脑，把滑雪板扣进车顶箱狂飙出门。然而刚到 Truckee，I-80 公路突然由于暴雪启动了 Chain Control (强制雪链停摆检查)，成千上万台 Tesla 和斯巴鲁卡在雪堆里动弹不得。',
     choices: [
@@ -729,33 +652,6 @@ export const lifestyleEvents: Record<string, GameEvent> = {
           health: Math.min(100, s.health + 15),
           charm: s.charm + 1,
           message: '你看着微信群同学在雪里冻得瑟瑟发抖求援救援车，自己在大床房里吃着海底捞自热火锅打黑神话，完成了最明智标准的湾区反向避险骚操作。'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
-  'hawaii_vacation': {
-    id: 'hawaii_vacation',
-    title: '【WLB神仙体验】夏威夷 Maui 岛度假避世',
-    description: '积攒了一整年的 PTO 假期，你终于买好了飞往夏威夷 (Hawaii) 的机票。漫步在威基基海滩 (Waikiki) 的落日余晖中，手里拿着冰镇椰汁与新鲜 Poke ...',
-    choices: [
-      {
-        text: '【欧胡岛冲浪潜水】体验欧胡岛冲浪与火山潜水 (花费 $0.8w)',
-        effect: (s) => ({
-          cash: Math.max(0, s.cash - 0.8),
-          health: Math.min(100, s.health + 18),
-          charm: Math.min(s.max_charm ?? 25, s.charm + 4),
-          message: '太平洋的海浪与彩虹彻底洗去了写代码的疲惫！你的体能恢复满格，带着一身健康的阳光小麦肤色重返硅谷！'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【海景酒店阳台躺平】海景酒店阳台躺平，听海浪声睡三整天 (花费 $0.4w)',
-        effect: (s) => ({
-          cash: Math.max(0, s.cash - 0.4),
-          health: Math.min(100, s.health + 22),
-          message: '彻底关闭 Slack 和 Outlook 提醒！在海浪声中睡到了自然醒，Burnout 症状被完美治愈。'
         }),
         nextEventId: 'sv_year_end_settlement'
       }
@@ -791,27 +687,9 @@ export const lifestyleEvents: Record<string, GameEvent> = {
     ]
   },
 
-  'napa_wine_tasting': {
-    id: 'napa_wine_tasting',
-    title: '【中产仪式感】Napa 纳帕谷酒庄品酒周六出行',
-    description: '阳光明媚的周末，你和几位湾区同行驱车前往 Napa 纳帕谷高端酒庄。在葡萄园城堡里，侍酒师倒上了 2018 年 Cab Sauv...',
-    choices: [
-      {
-        text: '【入坑购买】入坑购买 2 箱高端红酒并订阅 Wine Club 会员 (花费 $0.8w)',
-        condition: (s) => s.cash >= 0.8,
-        effect: (s) => ({ cash: s.cash - 0.8, charm: Math.min(s.max_charm ?? 25, s.charm + 4), health: Math.min(100, s.health + 10), message: '你体验到了正宗的湾区中产生活方式，品味大幅上升，社交话题更加丰富！' }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【纯打卡拍照发朋友】纯打卡拍照发朋友圈，喝葡萄汁享受阳光',
-        effect: (s) => ({ health: Math.min(100, s.health + 15), charm: Math.min(s.max_charm ?? 25, s.charm + 2), message: '纳帕谷的明媚阳光与绿油油的葡萄园让你极度放松，身心得到了全面滋养！' }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
   'burning_man_invite': {
     id: 'burning_man_invite',
+    oncePerLife: true,
     title: '【荒漠狂欢】火人节的召唤与精神洗礼',
     description: '在 Dolores Park 晒太阳时，你的一群朋友（他们是一个住在 SOMA 三居室里的 6 人 Polycule / 开放式关系群体）邀请你加入他们的 Burning Man 营地。他们说这不仅是心灵的洗礼，还能结识顶级 VC。',
     choices: [
@@ -838,64 +716,9 @@ export const lifestyleEvents: Record<string, GameEvent> = {
     ]
   },
 
-  'bay_area_pop_concert': {
-    id: 'bay_area_pop_concert',
-    title: '【湾区抢票狂潮】Levi\'s Stadium 顶流巨星巡演抢票',
-    description: '泰勒·斯威夫特 (Taylor Swift) / 周杰伦世界巡回演唱会加州站空降圣克拉拉 Levi\'s Stadium！全湾区的华人码农和社交圈瞬间沸腾，Ticketmaster 被各路自动化抢票脚本挤爆，StubHub 黄牛票直接炒到了上千刀一张...',
-    choices: [
-      {
-        text: '【手写并发脚本】用 Python 配合代理池手搓自动化抢票脚本，原价抢下前排 VIP 内场票 ($0.4w)',
-        costBadge: '花费 $0.4w',
-        reqBadge: '需 LeetCode >= 30',
-        condition: (s) => s.leetcode >= 30 && s.cash >= 0.4,
-        effect: (s) => ({
-          cash: s.cash - 0.4,
-          charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 4),
-          health: Math.min(100, s.health + 15),
-          message: '【VIP 内场狂欢】你的高并发抢票脚本在 0.1 秒内秒杀下两张内场票！在 Levi\'s Stadium 烟火下全场大合唱，身心得到极致释放，朋友圈点赞破 300！'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【黄牛高溢价买单】不想费脑子，直接在 StubHub 豪掷千金买下内场票 ($0.8w)',
-        costBadge: '花费 $0.8w',
-        condition: (s) => s.cash >= 0.8,
-        // Same concert experience as the scripted route (charm+3, health+15); the
-        // ONLY downside is the higher ticket price — a real convenience premium, not
-        // an inferior experience (was charm+2/health+10, strictly worse than the script).
-        effect: (s) => ({
-          cash: s.cash - 0.8,
-          health: Math.min(100, s.health + 15),
-          charm: Math.min(s.max_charm ?? 25, (s.charm || 10) + 3),
-          message: '【千金难买心头好】虽然黄牛溢价让人肉疼，但你不费吹灰之力就拿下内场，现场震撼合唱让你彻底忘却了本季度的 Perf 焦虑。'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【做黄牛转手套利】用脚本抢下 4 张内场票后直接挂在二手群加价转手，狠赚一笔',
-        costBadge: '垫资 $1.0w',
-        reqBadge: '需 LeetCode >= 25',
-        condition: (s) => s.leetcode >= 25 && s.cash >= 1.0,
-        effect: (s) => ({
-          cash: s.cash + 2.5,
-          charm: Math.max(10, (s.charm || 10) - 1),
-          message: '【理财奇才】抢到的门票转手被南湾富二代高价秒抢，净赚 $2.5w 零花钱！虽然被朋友吐槽为“黄牛码农”，但实打实的现金落袋为安。'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【理智消费】理智消费：在体育场外草坪“挂壁”听免费漏音',
-        effect: (s) => ({
-          health: Math.min(100, s.health + 5),
-          message: '你带着折叠椅和野餐垫坐在场外草坪上，吹着加州晚风听着里面的合唱，一分钱没花也感受到了现场的欢乐。'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
   'boba_inflation': {
     id: 'boba_inflation',
+    oncePerLife: true,
     title: '【湾区物价】一杯 $13 的珍珠奶茶与四个小费按钮',
     description: '周六下午，你来到 Cupertino 的奶茶店。点了一杯“黑糖珍珠鲜奶微糖加蛋布丁”，结账单显示：$12.85。\n接着店员把旋转 iPad 屏幕转面向你，提示音响起，屏幕上赫然出现四个巨大按钮：\n【20%】   【25%】   【30%】   【Custom】',
     choices: [
@@ -914,69 +737,11 @@ export const lifestyleEvents: Record<string, GameEvent> = {
     ]
   },
 
-  'xhs_boba': {
-    id: 'xhs_boba',
-    title: '【南湾美食探店】Cupertino 川湘菜与早茶打卡',
-    description: '周末不知道吃什么，你打开小红书，看到首页全在推 Cupertino Main Street 新开的排队王川湘菜馆与粤式早茶。',
-    choices: [
-      {
-        text: '【约上两位大厂好友】约上两位大厂好友前去拼桌大快朵颐 (花费 $0.05w)',
-        condition: (s) => s.cash >= 0.05,
-        effect: (s) => ({ cash: Math.max(0, s.cash - 0.05), health: Math.min(100, s.health + 5), charm: Math.min(s.max_charm ?? 25, s.charm + 1), message: '地道的辣子鸡与虾饺治愈了一整周的工位内耗，大家边吃边聊硅谷八卦，身心愉悦！' }),
-        nextEventId: 'sv_year_end_settlement',
-      },
-      {
-        text: '【看着人均】看着人均 $70+ 账单与 18% 强制服务费，果断回家煮螺蛳粉与煎蛋',
-        effect: (s) => ({ health: Math.min(100, s.health + 2), cash: s.cash + 0.05, message: '你拒绝为湾区溢价买单。自己在家煮了螺蛳粉加溏心蛋，省下一大笔钱，主打一个平平淡淡才是真。' }),
-        nextEventId: 'sv_year_end_settlement',
-      },
-      {
-        text: '【探店拍照发小红书】探店拍照发小红书写深度避坑攻略',
-        effect: (s) => {
-          const viral = gameRandom() > 0.65;
-          return viral 
-            ? { charm: Math.min(s.max_charm ?? 25, s.charm + 3), health: Math.min(100, s.health + 3), cash: Math.max(0, s.cash - 0.05), message: '排队 1 小时就餐打卡。你随手拍的九宫格美图与菜品打分在小红书成了爆款，收获数百点赞收藏！' }
-            : { health: Math.max(0, s.health - 4), cash: Math.max(0, s.cash - 0.05), message: '在餐厅等位 1 小时，菜品平平无奇还踩了雷，回家连夜写了差评避坑贴。' };
-        },
-        nextEventId: 'sv_year_end_settlement',
-      }
-    ]
-  },
-
-  'boba_opening_frenzy': {
-    id: 'boba_opening_frenzy',
-    title: '【湾区网红潮】南湾新开爆款奶茶店排队狂潮',
-    description: '南湾 Westfield 购物中心新开了一家号称“国内顶流”的网红奶茶烘焙店，朋友圈与小红书被全网刷爆，连湾区大厂码农和网红都在烈日下排起了长龙！',
-    choices: [
-      {
-        text: '【跟风排队！周末烈】跟风排队！周末烈日下排队 2 小时打卡并发小红书 (花费 $0.02w)',
-        condition: (s) => s.cash >= 0.02,
-        effect: (s) => {
-          const win = gameRandom() < 0.70;
-          return win
-            ? { cash: Math.max(0, s.cash - 0.02), charm: Math.min(s.max_charm ?? 25, s.charm + 2), health: Math.max(0, s.health - 3), message: '排队 2.5 小时终于喝到了！随手加了滤镜发小红书获得了 200+ 点赞，极大满足了湾区潮人的虚荣心！' }
-            : { cash: Math.max(0, s.cash - 0.02), health: Math.max(0, s.health - 6), message: '排队两小时，一口喝下去发现又甜又贵纯纯智商税！不仅被加州阳光晒脱皮，还因高糖奶茶腹泻了半天。' };
-        },
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【闪送黄牛代排！多】闪送黄牛代排！多花钱找跑腿黄牛送至办公室 (花费 $0.08w)',
-        condition: (s) => s.cash >= 0.08,
-        effect: (s) => ({ cash: Math.max(0, s.cash - 0.08), charm: Math.min(s.max_charm ?? 25, s.charm + 1), message: '多花了几万韩元/跑腿费免去了排队晒太阳之苦，你在办公室悠闲地喝着网红奶茶，收获了同事羡慕的目光。' }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【清流拒绝！去大厂】清流拒绝！去大厂 MicroKitchen (MK) 薅免费 LaCroix 气泡水',
-        effect: (s) => ({ health: Math.min(100, s.health + 5), cash: s.cash + 0.05, message: '你拒绝了消费主义洗脑。周末假装去公司加班，从 MicroKitchen (MK) 顺走了两罐气泡水与坚果，省钱又健康！' }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
   // === 职场长线 NPC 与多幕剧情因果链 (Long-term NPC Narrative Arcs) ===,
 
   'biohacking_party': {
     id: 'biohacking_party',
+    oncePerLife: true,
     title: '【长寿邪教】Atherton 生物黑客长寿狂欢',
     description: '在 Atherton 的一个豪宅派对上，主人戴着三个智能指环，宣称自己把生物钟逆转到了 18 岁。他递给你一杯绿色的不明液体，说是他独家研发的“细胞级抗衰老矩阵精华”，只要 $500 一杯。',
     choices: [
@@ -1029,6 +794,7 @@ export const lifestyleEvents: Record<string, GameEvent> = {
 
   'dental_emergency': {
     id: 'dental_emergency',
+    oncePerLife: true,
     title: '【肉体暴击】突发智齿发炎与美国天价账单',
     description: '你的智齿突然发炎，痛得满地打滚，必须拔除。',
     choices: [
@@ -1054,34 +820,9 @@ export const lifestyleEvents: Record<string, GameEvent> = {
     ]
   },
 
-  'credit_card_churning': {
-    id: 'credit_card_churning',
-    title: '【湾区理财神器】美卡指南与开卡礼狂热',
-    description: '作为湾区精算做题家，你沉迷于美卡指南 (US Credit Card Guide)。从 Chase Sapphire Reserve 到 Amex Platinum，再到 Capital One Venture X，你迷上了 5/24 规则与开卡礼 (Sign-up Bonus)！',
-    choices: [
-      {
-        text: '【开卡礼狂魔】一口气申 4 张大额神卡，刷满开卡礼点数兑头等舱 (消耗 $0.5w, 收益 $1.2w 积分价值)',
-        effect: (s) => ({
-          cash: s.cash - 0.5 + 1.2, // net +0.7 in perks value + charm (the "status" play)
-          charm: Math.min(s.max_charm ?? 25, s.charm + 3),
-          message: '成功拿到了 300,000 Amex/Chase 积分！直接兑换了旧金山直飞东京的日航全平躺头等舱，精算理财智商彻底碾压同行！'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【DoorDash 薅羊毛】研究 Uber Eats / DoorDash 满减优惠券 (纯攒钱)',
-        effect: (s) => ({
-          // Distinct raw-cash play: beats churning's +0.7 net on pure cash, no charm.
-          cash: s.cash + 0.8,
-          message: '你把满减、代金券和限时折扣薅到了极致，实打实攒下了一笔生活费！'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
   'costco_gold_bar_frenzy': {
     id: 'costco_gold_bar_frenzy',
+    oncePerLife: true,
     title: '【抗通胀神器】Sunnyvale Costco 排队抢购 24K 纯金条',
     description: '消息在湾区微信群疯传：Sunnyvale Costco 突然上架了 1 盎司 Pamp 瑞士 24K 纯金条，大批码农排起长队抢购以抵御高通货膨胀！',
     choices: [
@@ -1100,26 +841,9 @@ export const lifestyleEvents: Record<string, GameEvent> = {
     ]
   },
 
-  'palo_alto_stanford_lecture': {
-    id: 'palo_alto_stanford_lecture',
-    title: '【硅谷大咖讲座】Stanford 斯坦福现场听 Jensen Huang 演讲',
-    description: '周五晚上，Stanford 校园礼堂举办 AI 领袖公开讲座。黄仁勋穿着皮衣登台演讲，现场挤爆了来自 Sand Hill Road 的 VC 和各大厂码农。',
-    choices: [
-      {
-        text: '【讲座后抢占】讲座后抢占 Q&A 提问环节，自信展示技术见解',
-        effect: (s) => ({ network: Math.min(100, (s.network || 0) + 5), charm: Math.min(s.max_charm ?? 25, s.charm + 3), message: '你的提问得到了老黄的幽默点评，现场几位 VC 主动递上了名片！' }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【默默听完讲座】默默听完讲座，去大学路吃一碗热气腾腾的拉面',
-        effect: (s) => ({ health: Math.min(100, s.health + 10), charm: Math.min(s.max_charm ?? 25, s.charm + 1), message: '顶级思维碰撞加上一碗热拉面，让你度过了一个充实而愉快的周五夜晚。' }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
   'parents_us_visit': {
     id: 'parents_us_visit',
+    oncePerLife: true,
     title: '【爸妈探亲】B2 签证赴美与中西文化碰撞',
     description: '爸妈拿着 10 年 B2 签证飞抵旧金山 SFO！老两口打算在湾区住上三个月。老爸每天在小区后院尝试种韭菜养鸡被 HOA 警告，老妈则带你在 99 大华超市狂购并吐槽湾区天价中餐...',
     choices: [
@@ -1200,6 +924,7 @@ export const lifestyleEvents: Record<string, GameEvent> = {
 
   'vibe_coding_craze': {
     id: 'vibe_coding_craze',
+    oncePerLife: true,
     title: '【AI新纪元】Vibecoding：用 Cursor/Claude 替代手打代码',
     description: 'AI 编程时代降临！硅谷都在传颂“Vibecoding”——不看细节，不用手打每行代码，只用自然语言和 Cursor/Claude Agent 对话，3 分钟生成全栈 App！',
     choices: [
@@ -1267,6 +992,7 @@ export const lifestyleEvents: Record<string, GameEvent> = {
 
   'ai_wrapper_startup': {
     id: 'ai_wrapper_startup',
+    oncePerLife: true,
     title: '【套壳创业】Hayes Valley 的 AGI 淘金热',
     description: '在 Hayes Valley 的咖啡馆，一个穿着 Patagonia 背心的 Founder 凑过来。他宣称自己正在做“颠覆人类的 AGI”，但你发现他的产品只是个调 OpenAI API 的壳子。他邀请你加入当 CTO，开价 0 薪水 + 10% 期权（四年 Vesting），并让你立刻修一个 prompt injection 的 bug。',
     imageUrl: 'images/ai_startup.jpg',
@@ -1305,116 +1031,6 @@ export const lifestyleEvents: Record<string, GameEvent> = {
           charm: s.charm - 1,
           message: '你懒得理他，默默 AC 了一道 Hard 题。'
         }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
-  'mac_mini_open_claw_server': {
-    id: 'mac_mini_open_claw_server',
-    title: '【本地 AI 极客】买 Mac Mini 部署 OpenClaw 本地 Agent',
-    description: '为避免云端 API 账单爆表与隐私泄露，你果断花了 $2,000 美金抢购了一台 64GB 统一内存的 Mac Mini，在客厅 24 小时本地部署跑 OpenClaw / 本地自主 Agent！',
-    choices: [
-      {
-        text: '【配置 Agent 自动工作】调教 Agent 替你自动抓取与总结日常邮件',
-        costBadge: '花费 $0.2w',
-        condition: (s) => s.cash >= 0.2,
-        effect: (s) => ({ cash: Math.max(0, s.cash - 0.2), leetcode: Math.min(100, s.leetcode + 4), health: Math.min(100, s.health + 5), message: '本地 OpenClaw 部署成功！虽然折腾 YAML 配置有点累，但 Agent 帮处理了不少琐碎爬虫与邮件任务。' }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【折腾发小红书炫耀】折腾三天环境，发小红书“湾区码农客厅 AI 服务器”',
-        costBadge: '花费 $0.2w',
-        condition: (s) => s.cash >= 0.2,
-        effect: (s) => ({ cash: Math.max(0, s.cash - 0.2), charm: Math.min(s.max_charm ?? 25, s.charm + 2), message: '你的客厅 Mac Mini 服务器组照获得了 200+ 赞，不少极客同仁在评论区交流开源部署心得。' }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【旧电脑配置本地模型】改在旧电脑上配置免费开源 Local Model 尝试轻量测试',
-        condition: (s) => s.cash < 0.2,
-        effect: (s) => ({ leetcode: Math.min(100, s.leetcode + 2), message: '你在旧设备上搭建了轻量版本地 Agent，虽然算力有限但体验了本地 AI 的乐趣。' }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
-  'multi_agent_side_hustle': {
-    id: 'multi_agent_side_hustle',
-    title: '【Multi-Agent 副业】部署无人值守 Agent 自动套利',
-    description: '你自己写了一套 Multi-Agent 架构，全网 24 小时自动化抓取美股财报、套利与量化小工具。',
-    choices: [
-      {
-        // Was an unconditional +$12w faucet with a strictly-worse alternative. Now a
-        // modest, genuinely risky side income (EV ~ +$1.75w/yr).
-        text: '【全力运行套利脚本】全力运行 Multi-Agent 自动抓取与套利脚本',
-        effect: (s) => {
-          const win = gameRandom() < 0.55;
-          return win
-            ? { cash: s.cash + 4, health: Math.max(0, s.health - 5), message: 'Multi-Agent 自动套利脚本跑通，为你带来了 $4w 额外副业现金流！' }
-            : { cash: Math.max(0, s.cash - 1), message: '规模过大触发 Cloudflare 封禁 IP，脚本失效并倒贴了一笔服务器租金 ($1w)。' };
-        },
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【浅尝辄止稳健试水】浅尝辄止，不大规模部署',
-        effect: () => ({ message: '你担心合规与封号风险，只把它当成一个玩具项目，没有实际收益。' }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
-  'fashion_disaster_hoodie': {
-    id: 'fashion_disaster_hoodie',
-    title: '【湾区穿搭】洞洞鞋 + 大厂旧 Hoodie 被吐槽',
-    description: '你穿着起球的大厂旧 Hoodie、Patagonia 夹克和洞洞鞋去 Palo Alto 约会。餐桌上，朋友开玩笑吐槽：“你这一身活脱脱就是湾区油腻码农标配啊！”',
-    choices: [
-      {
-        text: '【坚守极客连帽衫】坚称“这是极客硬核文化与 WLB 的象征”',
-        effect: (s) => ({ charm: Math.max(0, s.charm - 3), health: Math.min(100, s.health + 5), message: '你维持了自己的穿搭习惯，但在朋友眼里你的精致度与个人形象有所减分。' }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【购置修身休闲装】去 Santana Row 购买几套修身休闲装，提升个人形象 (花费 $0.2w)',
-        condition: (s) => s.cash >= 0.2,
-        effect: (s) => ({ cash: Math.max(0, s.cash - 0.2), charm: Math.min(s.max_charm ?? 25, s.charm + 3), message: '换上合身的新衣服后，你整个人精神焕发，颜值与个人吸引力大幅提升！' }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
-  'linkedin_cold_outreach_spam': {
-    id: 'linkedin_cold_outreach_spam',
-    title: '【人脉黑名单】LinkedIn 乱发 Cold Message 遭圈内避嫌',
-    description: '你急于拓展圈子，用自动化脚本向湾区 200 多位大厂 Director / VP 批量发送了推销自己的 Cold Message。结果被某总监截图发在 Pulse 专栏吐槽“缺乏基本职业素养”...',
-    choices: [
-      {
-        text: '【评论区论战维护尊严】在评论区有理有据与发帖总监论战，维护个人名誉与专业尊严',
-        // No longer a strict loss: fighting back costs network but a vocal minority
-        // finds you "based" (charm up), so it trades network for charm vs the apology.
-        effect: (s) => ({ network: Math.max(0, (s.network || 0) - 4), charm: Math.min(s.max_charm ?? 25, s.charm + 3), health: Math.max(0, s.health - 3), message: '你在评论区舌战群儒，虽然得罪了部分业内大佬(人脉受损)，但你的犀利与硬气也圈了一批欣赏你的粉丝！' }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【私信致歉关闭脚本】私信向对方诚恳致歉，并主动关闭自动化脚本',
-        effect: (s) => ({ network: Math.max(0, (s.network || 0) - 2), charm: Math.min(s.max_charm ?? 25, s.charm + 1), message: '你的诚恳态度平息了波澜，成功控制住了负面影响。' }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
-  'rednote_influencer_side_hustle': {
-    id: 'rednote_influencer_side_hustle',
-    title: '【网红副业】小红书/自媒体高形象变现',
-    description: '由于你出众的形象与湾区大厂生活 Vlog，你在小红书和 YouTube 积累了数万粉丝，多家品牌方发来商业广告邀约！',
-    choices: [
-      {
-        text: '【接下商单广告变现】接下品牌商业植入推广，开启副业流量变现！',
-        effect: (s) => ({ cash: s.cash + 2, charm: Math.min(s.max_charm ?? 25, s.charm + 1), message: ' 爆款变现！商业合作广告大获成功，你轻松斩获 $2w 美元额外副业收益！' }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【保持纯粹拒绝硬广】只分享硅谷生活真实日常，拒绝硬广洗脑',
-        effect: (s) => ({ charm: Math.min(s.max_charm ?? 25, s.charm + 3), health: Math.min(100, s.health + 5), message: '你的真实与接地气圈粉无数，获得了绝佳的粉丝口碑！' }),
         nextEventId: 'sv_year_end_settlement'
       }
     ]
@@ -1581,6 +1197,7 @@ export const lifestyleEvents: Record<string, GameEvent> = {
 
   'hair_loss_and_slouch': {
     id: 'hair_loss_and_slouch',
+    oncePerLife: true,
     title: '【职业病危机】发际线后移与湾区体态衰退',
     description: '长期 996 熬夜死磕代码与高压 Oncall，你无意中照镜子惊恐地发现自己的发际线急剧后移，且出现了严重的倒三角龟脖与弯腰驼背体态！',
     choices: [
@@ -1603,6 +1220,7 @@ export const lifestyleEvents: Record<string, GameEvent> = {
 
   'social_withdrawal_burnout': {
     id: 'social_withdrawal_burnout',
+    oncePerLife: true,
     title: '【社交退化】闭门不出与社恐自我隔离',
     description: '近两年来你除了在 MicroKitchen (MK) 拿气泡水外几乎没进行过工作以外的社交，感觉自己的口头表达能力与圈子广度急剧退化...',
     choices: [
@@ -1621,78 +1239,9 @@ export const lifestyleEvents: Record<string, GameEvent> = {
     ]
   },
 
-  'brentwood_cherry_picking': {
-    id: 'brentwood_cherry_picking',
-    title: '【湾区五月三俗之首】Brentwood 摘樱桃大军',
-    description: '五月加州阳光明媚，湾区朋友圈与 Slack #random 频道被 Brentwood 摘樱桃 (U-Pick Cherries) 彻底刷屏！你戴上草帽、开着车加入了浩浩荡荡的果园大军...',
-    choices: [
-      {
-        text: '【狂摘 25 磅樱桃】烈日下采摘顶级 Rainier 白樱桃，周一带去公司茶水间分享',
-        costBadge: '花费 $0.08w',
-        condition: (s) => s.cash >= 0.08,
-        effect: (s) => ({
-          cash: Math.max(0, s.cash - 0.08),
-          network: Math.min(100, (s.network || 0) + 2),
-          health: Math.max(0, s.health - 6),
-          message: '【满载而归与轻度中暑】在 35 度烈日与扬尘中狂摘 4 小时让你大汗淋漓、双臂酸痛。不过周一当香甜的白樱桃出现在 MicroKitchen 时，同事们争相品尝并对你的热情赞不绝口。'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【边摘边吃】在樱桃树荫下大饱口福，拍照发小红书“湾区精致农家乐”',
-        effect: (s) => ({
-          health: Math.max(0, s.health - 6),
-          charm: Math.min(s.max_charm ?? 25, s.charm + 1),
-          message: '【果糖超标与写真出片】新鲜甜脆的白樱桃让你停不下来，结果因为糖分和果酸超标导致下午严重腹胀腹泻。不过在果园拍的田园写真在小红书斩获了不少点赞。'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
-  'cancun_all_inclusive': {
-    id: 'cancun_all_inclusive',
-    title: '【大厂冬假三巨头】坎昆 All-inclusive 全包度假村',
-    description: '圣诞长假来临，你逃离了湾区的阴雨，飞往墨西哥坎昆 (Cancun) 的 5 星级全包度假村。加勒比海滩、无限续杯的 Margaritas 与全天候 Taco 自助餐让你彻底放空。',
-    choices: [
-      {
-        text: '【彻底合上电脑】海滩躺平 7 天，享受纯粹无干扰的 WLB 避世休假',
-        costBadge: '度假 $0.4w',
-        condition: (s) => s.cash >= 0.4,
-        effect: (s) => ({
-          cash: Math.max(0, s.cash - 0.4),
-          health: Math.min(100, s.health + 10),
-          leetcode: Math.max(0, s.leetcode - 6),
-          message: '【身心回血与手感生疏】加勒比海的碧海蓝天洗净了一整年的工位内耗与疲惫。不过彻底远离工位的这一周，让你回到湾区后连基本的二叉树遍历都有点反应迟钝。'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【泳池边边摸鱼边度假】在无边泳池边喝冷饮，开着笔记本在 Slack 上秒回 “LGTM”',
-        costBadge: '度假 $0.25w',
-        condition: (s) => s.cash >= 0.25,
-        effect: (s) => ({
-          cash: Math.max(0, s.cash - 0.25),
-          health: Math.max(0, s.health - 6),
-          leetcode: s.leetcode + 2,
-          message: '【心累摸鱼与保持敏锐】戴着墨镜在泳池遮阳伞下死盯笔记本，随时准备应急响应。你既没享受到纯粹的假期，身心也有些紧绷，但好在算法与代码手感丝毫未落。'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【穷游特价红眼航班】用信用卡积分兑换经济舱，在海滩晒太阳吃街头 Taco',
-        effect: (s) => ({
-          health: Math.max(0, s.health - 5),
-          charm: Math.min(s.max_charm ?? 25, s.charm + 1),
-          message: '【红眼腰酸与街头烟火】为了省钱坐了凌晨两点的廉航红眼航班，逼仄的座位让你落枕腰酸。好在加勒比海的阳光同样明媚，你在街头 Taco 摊吃得心满意足。'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
   'patagonia_vest_hoodie_uniform': {
     id: 'patagonia_vest_hoodie_uniform',
+    oncePerLife: true,
     title: '【硅谷穿搭圣经】Patagonia 抓绒马甲与神级工装',
     description: '随着入职时间变长，你发现组里从 Senior 到 VP 清一色都是“湾区经典皮肤”：Patagonia Better Sweater 抓绒马甲 + 灰色 Allbirds/On 跑鞋 + 黑色公司 Logo 卫衣。',
     choices: [
@@ -1714,34 +1263,6 @@ export const lifestyleEvents: Record<string, GameEvent> = {
           charm: Math.min(s.max_charm ?? 25, s.charm + 2),
           network: Math.max(0, (s.network || 0) - 2),
           message: '【时尚出圈与格格不入】你穿着剪裁利落的大衣走在满地拖鞋马甲的工程师堆里，显得与大环境格格不入。直男同事们甚至私下揣测你是不是准备转去 Product 或 Design 部门。'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      }
-    ]
-  },
-
-  'costco_weekend_pilgrimage': {
-    id: 'costco_weekend_pilgrimage',
-    title: '【湾区周末朝圣】Costco 试吃大迁徙与抢车位',
-    description: '周六下午，你开进了 Sunnyvale 的 Costco 停车场。为了抢一个近车位你跟着推车行人兜了 20 分钟。空气里弥漫着 $4.99 烤鸡与热狗披萨的诱人香气。',
-    choices: [
-      {
-        text: '【横扫全部试吃摊位】煎饺、小香肠、牛肉粒、有机蓝莓巡回打卡，吃饱并搬回 Kirkland 特产',
-        effect: (s) => ({
-          health: Math.max(0, s.health - 4),
-          cash: s.cash + 0.02,
-          message: '【高钠快餐与省钱省心】在试吃摊位前与大爷大妈们拼手速，灌下一整杯碳酸饮料和热狗。虽然省下了昂贵的湾区下馆子费用，但高钠高糖的快餐让你的胃沉重了一整天。'
-        }),
-        nextEventId: 'sv_year_end_settlement'
-      },
-      {
-        text: '【囤满养生保健品】采购辅酶 Q10、高纯鱼油与护肝片，为高强度工作蓄力',
-        costBadge: '花费 $0.03w',
-        condition: (s) => s.cash >= 0.03,
-        effect: (s) => ({
-          cash: Math.max(0, s.cash - 0.03),
-          health: Math.min(100, s.health + 6),
-          message: '【养生防猝死储备】推着沉重的购物车在排队长龙中等了半小时。看着满满一车辅酶与护肝片，你虽然钱包缩水，但为接下来的高强度加班做足了心理建设。'
         }),
         nextEventId: 'sv_year_end_settlement'
       }

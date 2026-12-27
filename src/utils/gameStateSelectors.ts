@@ -477,7 +477,7 @@ export function getAnnualCompensation(state: GameState): AnnualCompensationResul
 
 /**
  * Computes the current year's Performance Review rating (EE / ME / NI) and expected raise
- * BEFORE year-end settlement runs, so YearEndStatementModal displays THIS year's review
+ * BEFORE year-end settlement runs, so YearEndSummaryBanner displays THIS year's review
  * rather than last year's stale `story_flags.last_perf_rating`.
  *
  * SINGLE SOURCE OF TRUTH: settlement.ts applies exactly this result. It used to re-roll the NI
@@ -563,8 +563,25 @@ export interface AnnualExpenseBreakdown {
 export const CHILD_ANNUAL_EXPENSE = 1.5;
 
 /**
+ * SINGLE SOURCE OF TRUTH for annual dual-income spouse contribution (post-tax 万美元).
+ * Sham marriages ('sham') are green-card transactions and contribute $0.
+ */
+export function getAnnualSpouseIncome(s: GameState): number {
+  if (!s.is_married || s.partner_type === 'sham') return 0;
+  return s.partner_type === 'vc'
+    ? 15
+    : s.partner_type === 'founder'
+      ? 12
+      : s.partner_type === 'engineer'
+        ? 10
+        : s.partner_type === 'artist'
+          ? 3
+          : 6;
+}
+
+/**
  * SINGLE SOURCE OF TRUTH for the year-end expense ledger. settlement.ts deducts exactly
- * `total`; YearEndStatementModal itemises the same parts. Keeping them in one function is what
+ * `total`; YearEndSummaryBanner itemises the same parts. Keeping them in one function is what
  * guarantees "分项之和 == 合计" (the modal used to hide the mortgage line for homeowners, so its
  * rows no longer summed to the total it displayed — audit O6).
  */

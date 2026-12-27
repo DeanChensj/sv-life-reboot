@@ -1,5 +1,5 @@
 import type { GameEvent, GameState } from '../../types';
-import { getLevelScaledTC, midYearEventRouter, h1ToH2Router, afterCareerAction, isOpportunityActiveThisYear, gameRandom, deductAssets } from './helpers';
+import { getLevelScaledTC, midYearEventRouter, h1ToH2Router, afterCareerAction, gameRandom, deductAssets } from './helpers';
 import { getTCBreakdown } from '../../utils/gameStateSelectors';
 import { isOwnedHousing, HOUSING_NAMES, VISA_STATUS, ADU_RENTAL_INCOME, getInvestmentPropertyProfile } from '../../constants/gameConstants';
 
@@ -285,6 +285,7 @@ export const housingFinanceEvents: Record<string, GameEvent> = {
 
   'startup_angel_investing': {
     id: 'startup_angel_investing',
+    oncePerLife: true,
     title: '【硅谷资本圈】天使投资人俱乐部',
     description: '手握超过百万元流动现金的你，收到了硅谷华人天使投资俱乐部 (Bay Angels) 的秘密邀请。',
     choices: [
@@ -315,6 +316,7 @@ export const housingFinanceEvents: Record<string, GameEvent> = {
 
   'property_hoa_special_assessment': {
     id: 'property_hoa_special_assessment',
+    oncePerLife: true,
     title: '【湾区房产危机】HOA 专项摊派与房屋天价大修账单',
     description: '你名下的湾区房产收到了 HOA 业委会的紧急挂号信！由于加州暴雨与房屋地基沉降，社区需要整体更换瓦片屋顶并修缮排水管，HOA 宣布向每户发起 $3.5w 美金的 Special Assessment 专项特别摊派账单！',
     choices: [

@@ -694,8 +694,9 @@ export const midYearEventRouter = (s: GameState): string => {
      if (isCorporate && (s.level === 'L6 (Staff)' || s.level === 'Staff' || s.level === 'L7 (Senior Staff)' || s.level === 'Senior Staff' || s.level === 'L8 (Principal)' || s.level === 'MTS') && gameRandom() < 0.35) {
        workEvents.push('career_org_tech_lead_campaign');
      }
-      if (isCorporate && (s.level === 'L7 (Senior Staff)' || s.level === 'Senior Staff' || s.level === 'L8 (Principal)') && (s.impact || 0) >= 30 && gameRandom() < 0.35) {
-        workEvents.push('career_executive_tech_steering');
+      if (isCorporate && (s.level === 'L7 (Senior Staff)' || s.level === 'Senior Staff' || s.level === 'L8 (Principal)') && (s.impact || 0) >= 30 && !hasSeen(s, 'career_executive_tech_steering')) {
+        // L7+ 在 45 岁退休上限前本就稀少，移除多余的 0.35 门槛并适度加权，确保高阶玩家能体验到标志性委员会事件。
+        workEvents.push('career_executive_tech_steering', 'career_executive_tech_steering', 'career_executive_tech_steering');
       }
 
       // ── 转组赛道 (team_focus) 塑造 H1 事件走向 ──

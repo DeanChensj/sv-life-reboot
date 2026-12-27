@@ -19,7 +19,7 @@ import { gameRandom } from './random';
  *   - cutoff 不会超过当前年份（表 A 最多为 Current），也不会倒退到当前年份 9 年以前。
  */
 
-export const EB_INITIAL_BACKLOG = { eb2: 6.0, eb3: 6.5 } as const;
+export const EB_INITIAL_BACKLOG = { eb2: 4.5, eb3: 5.0 } as const;
 const MAX_BACKLOG_YEARS = 9;
 
 export type EbCategory = NonNullable<GameState['eb_category']>;
@@ -80,7 +80,7 @@ export interface PdQueueInfo {
   /** Years the cutoff still has to travel to reach the PD (≤ 0 ⇒ current). */
   gapYears: number;
   isCurrent: boolean;
-  /** Rough ETA in years assuming ~0.9 yr/yr net advance; 0 when current. */
+  /** Rough ETA in years assuming ~1.05 yr/yr net advance; 0 when current. */
   etaYears: number;
 }
 
@@ -106,7 +106,7 @@ export function getPdQueueInfo(s: GameState): PdQueueInfo | null {
     cutoff,
     gapYears,
     isCurrent: gapYears <= 0,
-    etaYears: gapYears <= 0 ? 0 : gapYears / 0.9,
+    etaYears: gapYears <= 0 ? 0 : gapYears / 1.05,
   };
 }
 
@@ -157,7 +157,7 @@ export function advanceVisaBulletin(
     const r = gameRandom();
     if (r < 0.08) return { move: 1.5 + gameRandom() * 1.0, kind: 'jump' };
     if (r < 0.20) return { move: -(0.5 + gameRandom() * 1.0), kind: 'retro' };
-    return { move: 0.9 + macroAdj + (gameRandom() * 2 - 1) * noise, kind: 'normal' };
+    return { move: 1.05 + macroAdj + (gameRandom() * 2 - 1) * noise, kind: 'normal' };
   };
 
   const eb2Roll = roll(0.3);

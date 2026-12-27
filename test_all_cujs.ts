@@ -843,9 +843,9 @@ console.log('--- [CUJ 8] Save Schema Migration & Deterministic PRNG ---');
   console.log('✅ CUJ 13 Passed\n');
 }
 
-// CUJ 14: Multi-tier FIRE progression & 1500w/3000w milestones
+// CUJ 14: Simplified single $500w FIRE milestone + tier classification on retirement
 {
-  console.log('--- [CUJ 14] Multi-tier FIRE milestone progression ---');
+  console.log('--- [CUJ 14] Simplified FIRE milestone & dynamic ending tier ---');
   // 1. Initial 500w milestone trigger
   const state500w: GameState = {
     ...generateInitialState(nextCujSeed()),
@@ -857,31 +857,32 @@ console.log('--- [CUJ 8] Save Schema Migration & Deterministic PRNG ---');
   };
   const res500 = applyStateTransition(state500w, {}, { eventId: 'sv_daily_life' });
   assert(res500.targetEventId === 'fire_milestone_choice', 'Hitting 500w win_threshold triggers fire_milestone_choice');
+  assert(events['fire_milestone_choice'].choices.length === 3, 'fire_milestone_choice has 3 crisp choices');
 
-  // 2. Player opts into 1500w Luxury FIRE
-  const sprintChoice = events['fire_milestone_choice'].choices.find((c) => c.text.includes('1500w') && c.text.includes('冲刺'))!;
-  assert(!!sprintChoice, '1500w sprint choice exists in fire_milestone_choice');
-  const sprintEff = sprintChoice.effect(state500w);
-  const { nextState: stateSprinting } = applyStateTransition(state500w, sprintEff, { eventId: 'fire_milestone_choice' });
-  assert(stateSprinting.win_threshold === 1500, 'win_threshold updated to 1500');
-  assert(stateSprinting.last_fire_milestone_reached === 800 || stateSprinting.last_fire_milestone_reached === 500, 'last_fire_milestone_reached tracked');
-  assert(stateSprinting.fire_tier === 'luxury', 'fire_tier set to luxury');
+  // 2. Player opts to keep going — no more nagging re-prompts
+  const contChoice = events['fire_milestone_choice'].choices.find((c) => c.text.includes('继续冲刺'))!;
+  assert(!!contChoice, 'continue choice exists in fire_milestone_choice');
+  const contEff = contChoice.effect(state500w);
+  const { nextState: stateContinuing } = applyStateTransition(state500w, contEff, { eventId: 'fire_milestone_choice' });
+  assert(stateContinuing.last_fire_milestone_reached === 99999, 'continue suppresses repeat FIRE milestone popups');
+  assert(stateContinuing.has_reached_initial_fire === true, 'continue marks has_reached_initial_fire');
 
-  // 3. Player hits 1500w (Second FIRE!) -> fire_milestone_choice triggers again
+  // 3. No second nagging popup at $1500w
   const state1500w: GameState = {
-    ...stateSprinting,
+    ...stateContinuing,
     cash: 1550,
     stocks: 50,
   };
   const res1500 = applyStateTransition(state1500w, {}, { eventId: 'sv_daily_life' });
-  assert(res1500.targetEventId === 'fire_milestone_choice', 'Hitting 1500w win_threshold triggers fire_milestone_choice for the 2nd time');
+  assert(res1500.targetEventId !== 'fire_milestone_choice', 'No repeat FIRE popup after choosing to continue');
 
-  // 4. Retiring at 1500w -> produces Luxury FIRE (atherton_lord), NOT basic "见好就收"
-  const luxuryRetireChoice = events['fire_milestone_choice'].choices.find((c) => (!c.condition || c.condition(state1500w)) && c.text.includes('奢华 FIRE') && c.text.includes('退休'))!;
-  assert(!!luxuryRetireChoice, 'Luxury retirement choice is available at 1500w');
-  const luxuryEff = luxuryRetireChoice.effect(state1500w);
-  const { nextState: stateWon } = applyStateTransition(state1500w, luxuryEff, { eventId: 'fire_milestone_choice' });
+  // 4. Retiring at 1500w -> dynamically produces Luxury FIRE (atherton_lord)
+  const retireChoice = events['fire_milestone_choice'].choices.find((c) => c.text.includes('达成 FIRE 荣耀退休'))!;
+  assert(!!retireChoice, 'FIRE retirement choice exists');
+  const retireEff = retireChoice.effect(state1500w);
+  const { nextState: stateWon } = applyStateTransition(state1500w, retireEff, { eventId: 'fire_milestone_choice' });
   assert(stateWon.status === 'win', 'status is win');
+  assert(stateWon.fire_tier === 'luxury', 'fire_tier dynamically set to luxury at $1500w+');
   const endResult = determineEnding(stateWon);
   assert(endResult.id === 'atherton_lord', `1500w FIRE retirement must produce atherton_lord (got ${endResult.id} '${endResult.title}')`);
   assert(endResult.title.includes('奢华 FIRE'), 'Title must be 奢华 FIRE (not 见好就收)');
@@ -3112,31 +3113,27 @@ console.log('--- [CUJ 24] 2-Screen Start: Difficulty Luck & Master Origin ---');
 {
   console.log('--- [CUJ 63] P0 Regression Locks ---');
 
-  // 1. FIRE re-prompt must stay reachable after every keep-going option, at every tier.
+  // 1. Simplified fire_milestone_choice suppresses repeat popups cleanly across roles.
   const fireHub = events['fire_milestone_choice'];
-  const keepGoing = fireHub.choices.filter(c => /继续|无畏追梦|无界探索|登顶|冲刺/.test(c.text));
-  assert(keepGoing.length >= 3, 'fire_milestone_choice exposes multiple keep-going options');
+  const keepGoing = fireHub.choices.filter(c => /继续|无畏追梦/.test(c.text));
+  assert(keepGoing.length >= 2, 'fire_milestone_choice exposes continue + founder choices');
   let checkedKeepGoing = 0;
-  for (const tier of [500, 800, 1500, 3000]) {
-    for (const jt of ['big_tech', 'startup_founder', 'trader'] as const) {
-      const s = {
-        ...generateInitialState(nextCujSeed()),
-        job_type: jt, status: 'playing',
-        cash: tier, stocks: 0, win_threshold: tier,
-        last_fire_milestone_reached: 0,
-      } as GameState;
-      for (const c of keepGoing) {
-        if (c.condition && !c.condition(s)) continue;
-        const eff = c.effect(s) as Partial<GameState>;
-        if (eff.status === 'win') continue; // terminal退休 options are fine
-        const newWin = eff.win_threshold ?? s.win_threshold;
-        const newLast = eff.last_fire_milestone_reached ?? s.last_fire_milestone_reached ?? 0;
-        checkedKeepGoing++;
-        assert(
-          newLast < newWin,
-          `keep-going "${c.text.slice(0, 16)}" at tier ${tier}/${jt}: last_fire (${newLast}) must stay < win_threshold (${newWin}), else FIRE is locked out forever`,
-        );
-      }
+  for (const jt of ['big_tech', 'startup_founder', 'trader'] as const) {
+    const s = {
+      ...generateInitialState(nextCujSeed()),
+      job_type: jt, status: 'playing',
+      cash: 500, stocks: 0, win_threshold: 500,
+      last_fire_milestone_reached: 0,
+    } as GameState;
+    for (const c of keepGoing) {
+      if (c.condition && !c.condition(s)) continue;
+      const eff = c.effect(s) as Partial<GameState>;
+      if (eff.status === 'win') continue;
+      checkedKeepGoing++;
+      assert(
+        eff.last_fire_milestone_reached === 99999,
+        `keep-going "${c.text.slice(0, 16)}" for ${jt}: suppresses future nagging popups`,
+      );
     }
   }
   assert(checkedKeepGoing > 0, 'at least one keep-going option was actually exercised');
@@ -4055,16 +4052,14 @@ console.log('--- [CUJ 24] 2-Screen Start: Difficulty Luck & Master Origin ---');
     assert(applyStateTransition(parentsOwner, { cash: 0.1 + parentsOwner.cash }, { eventId: 'bay_area_hiking' }).targetEventId !== 'fire_milestone_choice', 'parents-funded home is not player equity');
 
     const fmc = events['fire_milestone_choice'];
-    const traderCont = fmc.choices.find(c => c.text.includes('继续操盘'))!;
+    const cont = fmc.choices.find(c => c.text.includes('继续冲刺'))!;
     const richTrader: GameState = { ...base, job_type: 'trader', company: undefined, level: '全职 Trader', visa: '绿卡', cash: 1600, stocks: 600, win_threshold: 500, mid_year: true, season_stage: 'h1' };
-    const after = applyStateTransition(richTrader, traderCont.effect(richTrader), { eventId: 'fire_milestone_choice' }).nextState;
-    assert(after.last_fire_milestone_reached === 1500, 'continue records the highest tier actually reached (1500), not just the old threshold');
-    assert(after.win_threshold === 3000, 'next target jumps above current net worth (3000), so the panel cannot re-fire next year');
-    assert(runSettlement(after).last_fire_milestone_reached === 1500 && typeof traderCont.nextEventId === 'function' && traderCont.nextEventId(after) === 'sv_year_end_settlement', 'mid-year trader continue closes the year (no second trader_annual_strategy in the same year)');
-    assert(typeof traderCont.nextEventId === 'function' && traderCont.nextEventId({ ...after, mid_year: false }) === 'trader_annual_strategy', 'year-start trader continue still goes to the hub');
-    const founderCont = fmc.choices.find(c => c.text.includes('继续领航'))!;
+    const after = applyStateTransition(richTrader, cont.effect(richTrader), { eventId: 'fire_milestone_choice' }).nextState;
+    assert(after.last_fire_milestone_reached === 99999, 'continue suppresses repeat FIRE popups');
+    assert(runSettlement(after).last_fire_milestone_reached === 99999 && typeof cont.nextEventId === 'function' && cont.nextEventId(after) === 'sv_year_end_settlement', 'mid-year trader continue closes the year (no second trader_annual_strategy in the same year)');
+    assert(typeof cont.nextEventId === 'function' && cont.nextEventId({ ...after, mid_year: false }) === 'trader_annual_strategy', 'year-start trader continue still goes to the hub');
     const founder: GameState = { ...richTrader, job_type: 'startup_founder', level: 'CEO & Founder', founder_stage: 'seed', company_valuation: 2000 };
-    assert(typeof founderCont.nextEventId === 'function' && founderCont.nextEventId({ ...founder, mid_year: true }) === 'sv_year_end_settlement' && founderCont.nextEventId({ ...founder, mid_year: false }) === 'founder_annual_strategy', 'founder continue honours mid_year');
+    assert(typeof cont.nextEventId === 'function' && cont.nextEventId({ ...founder, mid_year: true }) === 'sv_year_end_settlement' && cont.nextEventId({ ...founder, mid_year: false }) === 'founder_annual_strategy', 'founder continue honours mid_year');
   }
 
   // ③ perf preview == settlement; shared ledger

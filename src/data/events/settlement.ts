@@ -5,19 +5,6 @@ import { getTCBreakdown, getAnnualCompensation, computeAnnualExpenses, previewAn
 import { liquidateStocksToCover, getFireNetWorth } from '../../constants/gameConstants';
 import { getCompanyProfile } from '../companyProfiles';
 
-// Stepped FIRE targets. The settlement gate re-prompts only when
-// `last_fire_milestone_reached < win_threshold`, so a "keep going" option MUST record the tier
-// just ACHIEVED and raise win_threshold to a STRICTLY higher one. Setting both from the same
-// value collapses them and locks the player out of ever winning again.
-const FIRE_TIERS = [500, 800, 1500, 3000, 99999];
-const nextFireTarget = (cur: number): number => FIRE_TIERS.find((t) => t > cur) ?? 99999;
-// 当前净资产已经越过的最高 FIRE 档 (至少记 500,且不低于已记录档)。
-const fireTierReached = (s: GameState, prev?: number): number => {
-  const nw = getFireNetWorth(s);
-  const reached = [...FIRE_TIERS].filter((t) => t < 99999 && t <= nw).pop() ?? 500;
-  return Math.max(prev || 0, reached);
-};
-
 export const settlementEvents: Record<string, GameEvent> = {
   'sv_year_end_settlement': {
     id: 'sv_year_end_settlement',
@@ -642,7 +629,7 @@ export const settlementEvents: Record<string, GameEvent> = {
               // Natural-life ending: at the lifespan cap the game resolves even if the
               // player never hit FIRE and never died — enabling the "content" endings
               // (中产退休/海归/上岸/佛系). The `message`/`status` spread overrides above.
-              ...(s.age + 1 >= 55 ? { status: 'retired' as const } : {}),
+              ...(s.age + 1 >= 45 ? { status: 'retired' as const } : {}),
            };
         },
         nextEventId: (s) => {
@@ -693,116 +680,23 @@ export const settlementEvents: Record<string, GameEvent> = {
   'fire_milestone_choice': {
     id: 'fire_milestone_choice',
     title: '【硅谷奇迹】达成财务自由 (FIRE)',
-    description: '看着银行账户与股票投资组合上的数字突破了既定目标，你深吸了一口气。曾经在 LeetCode 上死磕的深夜、在工位上焦灼等待 H1B/PERM 排期的日子，终于在此刻结出了丰硕的果实。你已经拥有了随时登出硅谷内卷的底气！接下来，你打算怎么选择？',
+    description: '看着银行账户与股票投资组合上的数字突破了 $500w 目标，你深吸了一口气。曾经在 LeetCode 上死磕的深夜、在工位上焦灼等待 H1B/PERM 排期的日子，终于在此刻结出了丰硕的果实。你已经拥有了随时登出硅谷内卷的底气！接下来，你打算怎么选择？',
     imageUrl: 'images/house.jpg',
     choices: [
       {
-        text: '【见好就收 · 基础 FIRE 提前退休】宣布达成 $500w 基础财务自由，正式登出硅谷内卷，享受自在人生',
+        text: '【见好就收 · 达成 FIRE 荣耀退休】正式登出硅谷内卷，结算你的财务自由终局',
         costBadge: '终局胜利',
-        condition: (s) => getFireNetWorth(s) < 800,
-        hideIfUnavailable: true,
-        effect: (s) => ({
-          status: 'win',
-          last_fire_milestone_reached: Math.max(s.win_threshold, 500),
-          fire_tier: 'basic',
-          message: `【基础 FIRE 胜利退休】你在 ${s.age} 岁正式宣布提前退休！总资产达到 $${getFireNetWorth(s).toFixed(1)}w，再也不需要看任何 Manager 与排期的脸色，开启了环游世界与自由探索的璀璨余生！`
-        }),
+        effect: (s) => {
+          const nw = getFireNetWorth(s);
+          const tier = nw >= 3000 ? 'dynasty' : nw >= 1500 ? 'luxury' : nw >= 800 ? 'comfortable' : 'basic';
+          return {
+            status: 'win',
+            last_fire_milestone_reached: 99999,
+            fire_tier: tier,
+            message: `【FIRE 荣耀退休】你在 ${s.age} 岁正式宣布提前退休！总净值达到 $${nw.toFixed(1)}w，再也不需要看任何 Manager 与排期的脸色，开启了自由探索的璀璨余生！`
+          };
+        },
         nextEventId: 'end',
-      },
-      {
-        text: '【自在人生 · 舒适 FIRE 荣耀退休】宣布达成 $800w+ 舒适财务自由，潇洒享受高品质退休生活',
-        costBadge: '终局胜利',
-        condition: (s) => getFireNetWorth(s) >= 800 && getFireNetWorth(s) < 1500,
-        hideIfUnavailable: true,
-        effect: (s) => ({
-          status: 'win',
-          last_fire_milestone_reached: Math.max(s.win_threshold, 800),
-          fire_tier: 'comfortable',
-          message: `【舒适 FIRE 荣耀退休】你在 ${s.age} 岁坐拥 $${getFireNetWorth(s).toFixed(1)}w 资产达成舒适 FIRE！在湾区拥有豪宅与充沛现金流，正式开启神仙养老人生！`
-        }),
-        nextEventId: 'end',
-      },
-      {
-        text: '【豪门巨擘 · 奢华 FIRE 巅峰退休】宣布达成 $1500w+ 奢华财务自由，登顶硅谷顶层人生赢家',
-        costBadge: '终局胜利',
-        condition: (s) => getFireNetWorth(s) >= 1500 && getFireNetWorth(s) < 3000,
-        hideIfUnavailable: true,
-        effect: (s) => ({
-          status: 'win',
-          last_fire_milestone_reached: Math.max(s.win_threshold, 1500),
-          fire_tier: 'luxury',
-          message: `【奢华 FIRE 巅峰退休】你在 ${s.age} 岁总资产突破 $${getFireNetWorth(s).toFixed(1)}w！名列硅谷顶层名流，享受顶级豪宅与无可动摇的财富自由！`
-        }),
-        nextEventId: 'end',
-      },
-      {
-        text: '【登峰造极 · 硅谷传奇百亿退休】宣布达成 $3000w+ 硅谷传奇 FIRE，建立家族信托名留硅谷史册',
-        costBadge: '终局胜利',
-        condition: (s) => getFireNetWorth(s) >= 3000,
-        hideIfUnavailable: true,
-        effect: (s) => ({
-          status: 'win',
-          last_fire_milestone_reached: Math.max(s.win_threshold, 3000),
-          fire_tier: 'dynasty',
-          message: `【硅谷传奇百亿终局】你在 ${s.age} 岁总资产突破 $${getFireNetWorth(s).toFixed(1)}w！设立家族信托与科技创投基金，书写了不可复制的硅谷传奇！`
-        }),
-        nextEventId: 'end',
-      },
-      {
-        text: '【继续生活 · 探索舒适 FIRE 目标 ($800w)】留在硅谷享受生活，配置不动产与高端资产',
-        condition: (s) => getFireNetWorth(s) < 800 && s.job_type !== 'startup_founder' && s.job_type !== 'trader',
-        hideIfUnavailable: true,
-        effect: (s) => ({
-          has_reached_initial_fire: true,
-          last_fire_milestone_reached: Math.max(s.last_fire_milestone_reached || 0, 500),
-          win_threshold: 800,
-          fire_tier: 'comfortable',
-          health: Math.min(100, s.health + 20),
-          message: '【进入自由探索模式】你决定留在湾区继续享受生活与打拼！新的阶梯目标设定为 $800w 舒适 FIRE（尽情体验跑车豪宅、投资房与多元人生）。'
-        }),
-        nextEventId: 'sv_daily_life',
-      },
-      {
-        text: '【登顶硅谷 · 冲刺奢华 FIRE 目标 ($1500w+)】追逐顶级独角兽与 Atherton 庄园',
-        condition: (s) => getFireNetWorth(s) < 1500 && s.job_type !== 'startup_founder' && s.job_type !== 'trader',
-        hideIfUnavailable: true,
-        effect: (s) => ({
-          has_reached_initial_fire: true,
-          last_fire_milestone_reached: Math.max(s.last_fire_milestone_reached || 0, getFireNetWorth(s) >= 800 ? 800 : 500),
-          win_threshold: 1500,
-          fire_tier: 'luxury',
-          health: Math.min(100, s.health + 20),
-          message: '【豪门巨鳄模式】你的雄心已超越普通打工人！向着 $1500w 奢华 FIRE 与硅谷顶层名流进军！'
-        }),
-        nextEventId: 'sv_daily_life',
-      },
-      {
-        text: '【硅谷传奇 · 冲刺百亿传奇目标 ($3000w+)】建立家族信托与创投基金，书写时代传奇',
-        condition: (s) => getFireNetWorth(s) >= 1500 && getFireNetWorth(s) < 3000 && s.job_type !== 'startup_founder' && s.job_type !== 'trader',
-        hideIfUnavailable: true,
-        effect: (s) => ({
-          has_reached_initial_fire: true,
-          last_fire_milestone_reached: 1500,
-          win_threshold: 3000,
-          fire_tier: 'dynasty',
-          health: Math.min(100, s.health + 20),
-          message: '【传奇家族办公室模式】你的财富已达千万量级！向着 $3000w+ 硅谷百亿巨擘与传奇家族基金全力进军！'
-        }),
-        nextEventId: 'sv_daily_life',
-      },
-      {
-        text: '【无界探索 · 漫游硅谷不设限】不设任何金钱目标，留在湾区尽情体验一切可能性',
-        condition: (s) => getFireNetWorth(s) >= 3000 && s.job_type !== 'startup_founder' && s.job_type !== 'trader',
-        hideIfUnavailable: true,
-        effect: (s) => ({
-          has_reached_initial_fire: true,
-          last_fire_milestone_reached: 3000,
-          win_threshold: 99999,
-          fire_tier: 'dynasty',
-          health: Math.min(100, s.health + 20),
-          message: '【无界探索模式】金钱对你已只是数字，你开启了不设上限的硅谷自由神仙人生！'
-        }),
-        nextEventId: 'sv_daily_life',
       },
       {
         text: '【无畏追梦 · 辞职创立 AI 独角兽】手握充沛本金，去沙丘路拉融资改变世界！',
@@ -810,19 +704,11 @@ export const settlementEvents: Record<string, GameEvent> = {
         condition: (s) => (s.cash + (s.stocks || 0)) >= 200 && s.job_type !== 'startup_founder',
         effect: (s) => ({
           has_reached_initial_fire: true,
-          // Quitting to found a company needs work authorization, exactly like the two
-          // equivalent options in career.ts (which buy an O-1 for $5w). Without this gate an
-          // H1B holder became a self-employed founder and kept the工签 forever — no sponsor,
-          // no PERM, never routed to layoff_hit, while settlement still narrated "公司律师
-          // 正式为你启动了 PERM" for a company that doesn't exist.
           ...(s.visa !== '绿卡' && s.visa !== '公民' && s.visa !== 'O1 (杰出人才)'
             ? { visa: 'O1 (杰出人才)' as const, cash: parseFloat((s.cash - 5).toFixed(1)) }
             : {}),
-          // 按「当前净资产已越过的最高档」记档、再把目标抬到其上一档 (审计 O1):只抬一档会让
-          // 一次大额退出 (如估值 $2000w 的 IPO) 在随后每年反复触发本面板,每次白送 +15 健康。
-          last_fire_milestone_reached: fireTierReached(s, s.last_fire_milestone_reached),
-          win_threshold: nextFireTarget(Math.max(s.win_threshold, getFireNetWorth(s))),
-          fire_tier: 'luxury',
+          // 不再反复弹多档 FIRE 弹窗;最终退场时仍按净值自动授予对应等级称号。
+          last_fire_milestone_reached: 99999,
           job_type: 'startup_founder',
           founder_stage: 'pre_seed',
           company_valuation: 180,
@@ -833,41 +719,23 @@ export const settlementEvents: Record<string, GameEvent> = {
           health: Math.min(100, s.health + 10),
           message: '【创办独角兽】你拿着充裕的启动资金辞职创业，正式成立 AI Agent 独角兽公司，开启传奇创始人之路！'
         }),
-        // 年中越线 (mid_year 已置位) 时本年度动作已做过:直接收束到结算,下一年再进创始人枢纽;
-        // 否则同一年会做两次年度策略 (age 不变,审计 O2)。
         nextEventId: (s) => s.mid_year ? 'sv_year_end_settlement' : 'founder_annual_strategy',
       },
       {
-        text: '【继续领航 · 冲刺 AI 独角兽上市敲钟】带领现有初创团队全力以赴，直指独角兽敲钟上市！',
-        condition: (s) => s.job_type === 'startup_founder',
+        text: '【继续冲刺 · 留下来走完这段硅谷人生】不再反复弹窗打扰，终局按最终净值评级结算',
+        condition: (_s) => true,
         effect: (s) => ({
           has_reached_initial_fire: true,
-          // 按「当前净资产已越过的最高档」记档、再把目标抬到其上一档 (审计 O1):只抬一档会让
-          // 一次大额退出 (如估值 $2000w 的 IPO) 在随后每年反复触发本面板,每次白送 +15 健康。
-          last_fire_milestone_reached: fireTierReached(s, s.last_fire_milestone_reached),
-          win_threshold: nextFireTarget(Math.max(s.win_threshold, getFireNetWorth(s))),
-          fire_tier: 'luxury',
+          last_fire_milestone_reached: 99999,
           health: Math.min(100, s.health + 15),
-          message: '【初心不改】你没有因为账户达到财务自由而停下脚步，继续作为 CEO 带领团队向着百亿独角兽与纳斯达克敲钟全力冲刺！'
+          message: '【继续探索】你选择留在硅谷继续打拼与体验人生！后续不再重复弹出目标提示，退休结算时会按你的最终净值授予对应 FIRE 等级。'
         }),
-        nextEventId: (s) => s.mid_year ? 'sv_year_end_settlement' : 'founder_annual_strategy',
+        nextEventId: (s) => s.mid_year
+          ? 'sv_year_end_settlement'
+          : (s.job_type === 'startup_founder'
+            ? 'founder_annual_strategy'
+            : (s.job_type === 'trader' ? 'trader_annual_strategy' : 'sv_daily_life')),
       },
-      {
-        // 交易员专属「继续」出口:通用继续选项已把 trader 排除,否则会被丢进打工人日常 hub。
-        text: '【继续操盘 · 冲刺更高净值】不收手，继续坐镇彭博终端，用交易把财富推向新高度！',
-        condition: (s) => s.job_type === 'trader',
-        effect: (s) => ({
-          has_reached_initial_fire: true,
-          // 按「当前净资产已越过的最高档」记档、再把目标抬到其上一档 (审计 O1):只抬一档会让
-          // 一次大额退出 (如估值 $2000w 的 IPO) 在随后每年反复触发本面板,每次白送 +15 健康。
-          last_fire_milestone_reached: fireTierReached(s, s.last_fire_milestone_reached),
-          win_threshold: nextFireTarget(Math.max(s.win_threshold, getFireNetWorth(s))),
-          fire_tier: 'luxury',
-          health: Math.min(100, s.health + 15),
-          message: '【初心不改】账户达到财务自由也没让你离场，你继续坐镇交易席，向着更高的净值与传奇战绩全力冲刺！'
-        }),
-        nextEventId: (s) => s.mid_year ? 'sv_year_end_settlement' : 'trader_annual_strategy',
-      }
     ]
   },
 

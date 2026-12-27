@@ -138,19 +138,10 @@ function simulateGame(strategy: 'balanced' | 'smart_tech_worker' | 'roll_king_he
       const reconcile = validChoices.find(c => c.text.includes('婚姻咨询') || c.text.includes('蜜月'));
       chosen = reconcile || validChoices[0];
     } else if (currentEventId === 'choose_school') {
-      // 转码是少数派起点(~15%,现实中多数玩家走 CS 科班);其余在 CS 排名档里随机。
+      // 转码是少数派起点(~15%,现实中多数玩家走 CS 科班);其余在 CS/PhD/MS/国内 路径里随机。
       const zhuanma = validChoices.find(c => c.text.includes('转码'));
       const csChoices = validChoices.filter(c => !c.text.includes('转码'));
       chosen = (zhuanma && gameRandom() < 0.15) ? zhuanma : csChoices[Math.floor(gameRandom() * csChoices.length)];
-    } else if (currentEventId === 'zhuanma_background') {
-      // 能力型转码:取第一个可选的美本非CS背景(生化环材/商科社科/机电数理三条路全开最灵活)。
-      chosen = validChoices[0];
-    } else if (currentEventId === 'zhuanma_decision') {
-      // 付得起就读 CS 美硕(最稳,复用科班管线);否则自学(免费且 signal 略高于 bootcamp)。
-      const ms = validChoices.find(c => c.text.includes('CS 美硕'));
-      const self = validChoices.find(c => c.text.includes('纯自学'));
-      const canAffordMs = (state.cash + (state.stocks || 0)) >= 10;
-      chosen = (canAffordMs && ms) ? ms : (self || validChoices[0]);
     } else if (currentEventId === 'zhuanma_setback') {
       // 只要还能再战就不放弃(competent 玩家坚持);实在不行才止损 washout。
       chosen = validChoices.find(c => c.text.includes('再刷一年')) || validChoices[validChoices.length - 1];

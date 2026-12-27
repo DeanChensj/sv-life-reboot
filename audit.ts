@@ -47,21 +47,22 @@ for (const [id, event] of Object.entries(events)) {
   }
 }
 
-// Verify Character Creation Flow: choose_trait -> choose_year -> choose_school -> college
+// Verify 2-Screen Character Creation Flow: choose_trait -> choose_school -> career entry
 const traitEvent = events['choose_trait'];
 traitEvent.choices.forEach((c, idx) => {
   const next = typeof c.nextEventId === 'function' ? c.nextEventId({} as any) : c.nextEventId;
-  if (next !== 'choose_year') {
-    console.error(`❌ [choose_trait] Choice ${idx} nextEventId is '${next}' (expected 'choose_year')`);
+  if (next !== 'choose_school') {
+    console.error(`❌ [choose_trait] Choice ${idx} nextEventId is '${next}' (expected 'choose_school')`);
     errors++;
   }
 });
 
-const yearEvent = events['choose_year'];
-yearEvent.choices.forEach((c, idx) => {
+const schoolEvent = events['choose_school'];
+const allowedEntries = new Set(['job_hunt', 'phd_job_hunt', 'zhuanma_apply', 'cn_work']);
+schoolEvent.choices.forEach((c, idx) => {
   const next = typeof c.nextEventId === 'function' ? c.nextEventId({} as any) : c.nextEventId;
-  if (next !== 'choose_school') {
-    console.error(`❌ [choose_year] Choice ${idx} nextEventId is '${next}' (expected 'choose_school')`);
+  if (!allowedEntries.has(next)) {
+    console.error(`❌ [choose_school] Choice ${idx} nextEventId is '${next}' (expected one of ${[...allowedEntries].join(', ')})`);
     errors++;
   }
 });

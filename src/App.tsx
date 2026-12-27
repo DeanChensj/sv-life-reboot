@@ -49,9 +49,10 @@ const loadInitialGameData = (): {
     }
     // The save decoded fine but points at an event id that no longer exists
     // (renamed/removed between releases). Don't throw away the whole run —
-    // resume an in-progress game at the main loop; otherwise keep as-is so the
-    // status-driven end screens (game_over/win) still render.
-    const safeId = events['sv_daily_life'] ? 'sv_daily_life' : 'choose_trait';
+    // resume pre-career saves at Screen 2 (choose_school) and employed saves at sv_daily_life.
+    const safeId = !migrated.gameState.job_type && events['choose_school']
+      ? 'choose_school'
+      : (events['sv_daily_life'] ? 'sv_daily_life' : 'choose_trait');
     return {
       ...migrated,
       currentEventId: migrated.gameState.status === 'playing' ? safeId : 'choose_trait',
@@ -1068,6 +1069,49 @@ export default function App() {
                   )}
 
                   <p className="text-zinc-400 mb-5 md:mb-10 text-[15px] sm:text-base md:text-xl leading-relaxed">{currentEvent.description}</p>
+
+                  {currentEventId === 'choose_trait' && (
+                    <div className="mb-5 md:mb-7 p-3.5 sm:p-4 rounded-2xl bg-zinc-950/70 border border-zinc-800/80">
+                      <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-zinc-400 mb-2.5 flex items-center justify-between">
+                        <span>宏观周期与游戏难度</span>
+                        <span className="text-emerald-400/90 tabular-nums">开局 {gameState.year} 年</span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { title: '简单难度', year: 2014, desc: '宽松周期 · 黄金时代', active: 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200' },
+                          { title: '普通难度', year: 2018, desc: '周期交替 · 标准体验', active: 'bg-amber-500/20 border-amber-400/70 text-amber-200' },
+                          { title: '困难难度', year: 2019, desc: '地狱 AI · 极速内卷', active: 'bg-rose-500/20 border-rose-400/70 text-rose-200' },
+                        ].map((opt) => {
+                          const isSelected = (gameState.difficulty_title || '普通难度') === opt.title;
+                          return (
+                            <button
+                              key={opt.title}
+                              type="button"
+                              onClick={() => {
+                                sound.play('click');
+                                setGameState((prev) => ({
+                                  ...prev,
+                                  year: opt.year,
+                                  difficulty_title: opt.title,
+                                  history_net_worth: (prev.history_net_worth && prev.history_net_worth.length > 0)
+                                    ? [{ ...prev.history_net_worth[0], year: opt.year }, ...prev.history_net_worth.slice(1)]
+                                    : prev.history_net_worth,
+                                }));
+                              }}
+                              className={`px-2.5 py-2 sm:px-3 sm:py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                                isSelected
+                                  ? `${opt.active} shadow-md`
+                                  : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                              }`}
+                            >
+                              <div className="text-xs sm:text-sm font-bold leading-tight">{opt.title}</div>
+                              <div className="text-[10px] opacity-80 mt-0.5 leading-tight hidden sm:block">{opt.desc}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="flex flex-col space-y-2.5 md:space-y-4" data-testid="choices">
                     {currentEvent.choices

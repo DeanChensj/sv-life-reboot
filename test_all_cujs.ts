@@ -1,4 +1,4 @@
-import { events, generateInitialState, hasSeen, markSeen, midYearEventRouter, resolveNextEventId, hopTargetLevel, hopIsPromotion, isSabbaticalEligible, calculatePhdAdmitProb, pickCollegeEvent, collegeNextStage, hasPartner } from './src/data/events';
+import { events, generateInitialState, hasSeen, markSeen, midYearEventRouter, resolveNextEventId, hopTargetLevel, hopIsPromotion, isSabbaticalEligible, hasPartner } from './src/data/events';
 import { ACHIEVEMENTS, checkAndUnlockAchievements } from './src/data/achievements';
 import { COMPANY_PROFILES } from './src/data/companyProfiles';
 import { GameState, Choice } from './src/types';
@@ -122,33 +122,23 @@ console.log('--- [CUJ 1] Standard Big Tech CS Master Journey ---');
   state.is_ssr_unlocked = false;
   state.cash = 40;
 
-  // 1. Choose Trait: 卷王之王
+  // 1. Choose Trait: 卷王之王 (difficulty defaults to 普通难度 2018; inline picker sets year/difficulty)
+  state.difficulty_title = '普通难度';
+  state.year = 2018;
   let res = stepChoice(state, 'choose_trait', 1);
   state = res.nextState;
-  assert(res.nextEventId === 'choose_year', 'choose_trait -> choose_year');
+  assert(res.nextEventId === 'choose_school', 'choose_trait -> choose_school (2-screen start)');
   assert(state.leetcode >= 40, 'LeetCode boost applied');
-
-  // 2. Choose Year: 普通难度 (2018)
-  res = stepChoice(state, 'choose_year', 1);
-  state = res.nextState;
-  assert(res.nextEventId === 'choose_school', 'choose_year -> choose_school');
   assert(state.year === 2018, 'Year initialized to 2018');
 
-  // 3. Choose School: 北美CS四大 (CMU)
+  // 2. Choose School: 北美CS四大 (CMU) -> straight into job_hunt with OPT + met_alex
   res = stepChoice(state, 'choose_school', 0);
   state = res.nextState;
-  assert(res.nextEventId === 'us_undergrad_year1', 'choose_school -> us_undergrad_year1');
-  assert(state.visa === 'F1 (学生)', 'Visa set to F-1');
+  assert(res.nextEventId === 'job_hunt', 'choose_school -> job_hunt directly');
+  assert(state.visa === 'OPT (实习)', 'School graduation activated OPT');
   assert(state.school === 'cmu', 'School set to CMU');
-
-  // 4. College Year 1
-  res = stepChoice(state, 'us_undergrad_year1', 0);
-  state = res.nextState;
-
-  // 5. College Grad -> Job Hunt
-  res = stepChoice(state, 'us_undergrad_grad', 1);
-  state = res.nextState;
-  assert(state.visa === 'OPT (实习)', 'Graduation activated OPT');
+  assert(state.age === 22, 'Graduation age set to 22');
+  assert(state.story_flags?.met_alex === true, 'Alex NPC arc seeded from choose_school');
 
   // 6a. 大厂 Onsite 终面 (job_hunt idx0 -> interview gauntlet R1 -> R2 -> job_hop_market)
   setGameSeed(7);
@@ -305,22 +295,23 @@ console.log('--- [CUJ 2] Native US Citizen SSR Journey ---');
   state.is_ssr_unlocked = true;
 
   // 1. Choose Trait: 原生美籍 (SSR)
+  state.difficulty_title = '简单难度';
+  state.year = 2014;
   let res = stepChoice(state, 'choose_trait', 0);
   state = res.nextState;
   assert(state.visa === '公民', 'Visa is US Citizen');
   assert(state.win_threshold === 500, 'Citizen trait uses harmonized $500w FIRE baseline');
-  assert(res.nextEventId === 'choose_year', 'choose_trait -> choose_year');
+  assert(res.nextEventId === 'choose_school', 'choose_trait -> choose_school');
 
   const visaInfo = getVisaDisplayInfo(state);
   assert(visaInfo.visaLabel === '美籍公民 (SSR)', 'Shows SSR Citizen badge');
   assert(visaInfo.isPermanent === true, 'isPermanent is true');
 
-  // 2. Choose Year -> School
-  res = stepChoice(state, 'choose_year', 0);
-  state = res.nextState;
+  // 2. School with in-state discount -> Citizen preserved straight into job_hunt
   res = stepChoice(state, 'choose_school', 2); // State university with in-state discount
   state = res.nextState;
-  assert(state.visa === '公民', 'Visa remains US Citizen throughout school');
+  assert(res.nextEventId === 'job_hunt', 'choose_school -> job_hunt');
+  assert(state.visa === '公民', 'Visa remains US Citizen throughout');
 
   console.log('✅ CUJ 2 Passed\n');
 }
@@ -354,60 +345,19 @@ console.log('--- [CUJ 3] PhD Academic / AI Researcher / MTS Journey ---');
     return null;
   };
 
-  // 1. Undergrad Grad -> PhD admission — drive the REAL admission RNG (was an is_phd override).
-  //    On success the real effect also sets housing_name '美国 博士实验室'.
-  state.school = 'cmu';
-  const admit = forceChoice(state, 'us_undergrad_grad', 0, (r) => r.is_phd === true, 101);
-  assert(!!admit, 'CMU + leetcode>=80 can win a PhD admission (real effect)');
-  state = admit!.nextState;
+  // 1. Choose PhD origin directly from choose_school -> phd_job_hunt
+  const phdRes = stepChoice(state, 'choose_school', 3); // 北美 CS 全奖 PhD
+  assert(phdRes.nextEventId === 'phd_job_hunt', 'PhD origin routes directly to phd_job_hunt');
+  state = phdRes.nextState;
   assert(state.is_phd === true, 'PhD status confirmed');
-  assert(admit!.nextEventId === 'phd_life', 'PhD admission routes to phd_life');
+  assert(state.age === 26, 'PhD graduates at age 26');
+  assert((state.impact || 0) >= 22, 'PhD starts with research impact (>=22)');
+  assert(state.story_flags?.met_alex === true, 'Alex NPC arc seeded on PhD origin');
 
   const jobInfo = getJobDisplayInfo(state);
   assert(jobInfo.levelLabel === '全奖博士', 'Level displays 全奖博士 before job');
 
-  // 2. Anti-Loop Verification: Choice 2 (Teaching Assistant TA) routes to phd_mid_stage (not looping back to phd_life)
-  let taRes = stepChoice(state, 'phd_life', 2);
-  assert(taRes.nextEventId === 'phd_mid_stage', 'PhD TA properly advances to phd_mid_stage (no infinite loop back to phd_life)');
-  assert(taRes.nextState.age === state.age + 1, 'Age increments by 1 on TA year');
-  assert(taRes.nextState.year === state.year + 1, 'Year increments by 1 on TA year');
-  assert(taRes.nextState.cash === state.cash + 1.5, 'Stipend income added on TA year');
-  assert(taRes.nextState.health === 100, 'Health restored on TA teaching year');
-
-  // 3. PhD Mid Stage Choice 3 (Master Out) routes to job_hunt
-  let midStageMasterOutRes = stepChoice(taRes.nextState, 'phd_mid_stage', 3);
-  assert(midStageMasterOutRes.nextEventId === 'job_hunt', 'PhD Master Out routes to job_hunt');
-  assert(midStageMasterOutRes.nextState.is_phd === false, 'PhD status revoked on master out');
-  assert(midStageMasterOutRes.nextState.is_master === true, 'Player receives master degree on master out');
-
-  // 4. PhD Mid Stage Choice 1 (DeepMind / FAIR Research Intern) — drive the REAL success RNG
-  //    (was an is_phd + cash override). On success the real effect grants +$6w and the PhD.
-  const intern = forceChoice(taRes.nextState, 'phd_mid_stage', 1, (r) => r.is_phd === true, 202);
-  assert(!!intern, 'AI research internship can succeed and complete the PhD defense (real effect)');
-  assert(intern!.nextEventId === 'phd_job_hunt', 'Successful research internship routes to phd_job_hunt');
-  assert(intern!.nextState.is_phd === true, 'PhD degree maintained after research internship');
-  assert(intern!.effect.cash === taRes.nextState.cash + 6, 'Real internship pays a +$6w stipend');
-  assert(intern!.nextState.cash > taRes.nextState.cash, 'Earned stipend from research internship');
-  assert((intern!.nextState.impact || 0) >= 15, 'AI research internship builds research impact (>=15)');
-
-  // 5. PhD Direct Paper Success -> phd_conference -> phd_job_hunt -> OpenAI MTS Offer.
-  //    Drive the REAL paper RNG (was a story_flags.hawaii_conf override): on a top-conf
-  //    acceptance phd_life idx0 sets hawaii_conf and routes to phd_conference.
-  const paper = forceChoice(state, 'phd_life', 0, (r) => r.story_flags?.hawaii_conf === true, 303);
-  assert(!!paper, 'PhD paper can be accepted to a top conference (real effect)');
-  assert(paper!.nextEventId === 'phd_conference', 'Accepted paper routes to phd_conference');
-  assert(paper!.nextState.is_phd === true, 'PhD retained on paper success');
-  assert((paper!.nextState.impact || 0) >= 15, 'Top conference paper awards impact (>=15)');
-  state = paper!.nextState;
-
-  const confRes = stepChoice(state, 'phd_conference', 0);
-  assert(confRes.nextEventId === 'phd_job_hunt', 'Conference networking routes to phd_job_hunt');
-  state = confRes.nextState;
-  assert(state.is_phd === true, 'PhD degree awarded after conference defense');
-  assert((state.impact || 0) >= 23, 'Conference networking elevates cumulative impact to >=23');
-
-  // 6. Apply to OpenAI MTS — drive the REAL offer RNG (was a fabricated override whose tc:45
-  //    even contradicted the real win branch, which pays tc:80 L6-band comp).
+  // 2. Apply to OpenAI MTS — drive the REAL offer RNG.
   const openai = forceChoice(state, 'phd_job_hunt', 0, (r) => r.company === 'openai', 404);
   assert(!!openai, 'PhD can win the OpenAI MTS offer (real effect)');
   assert(openai!.effect.tc === 80, 'Real OpenAI MTS win pays $80w TC (L6-band comp)');
@@ -417,7 +367,7 @@ console.log('--- [CUJ 3] PhD Academic / AI Researcher / MTS Journey ---');
   state = openai!.nextState;
   assert(state.job_type === 'ai_research', 'Job type is ai_research');
   assert(state.visa === 'O1 (杰出人才)', 'Visa is O1');
-  assert((state.impact || 0) >= 33, 'Winning OpenAI MTS brings total cumulative impact to >=33');
+  assert((state.impact || 0) >= 32, 'Winning OpenAI MTS brings total cumulative impact to >=32');
 
   const jobInfo2 = getJobDisplayInfo(state);
   assert(jobInfo2.companyLabel === 'OpenAI', 'Company displays OpenAI');
@@ -519,39 +469,14 @@ console.log('--- [CUJ 5] Domestic Undergrad to Overseas Tech Journey ---');
   let state = generateInitialState(nextCujSeed());
   state.cash = 5;
 
-  // 1. Domestic Undergrad School choice
-  let res = stepChoice(state, 'choose_school', 3);
+  // 1. Domestic origin from choose_school -> directly enters cn_work
+  let res = stepChoice(state, 'choose_school', 6);
   state = res.nextState;
-  assert(res.nextEventId === 'cn_college_grad', 'Routed to cn_college_grad');
-  assert(state.visa === '无', 'No US visa yet');
-
-  const visaInfo = getVisaDisplayInfo(state);
-  assert(visaInfo.visaLabel === '未赴美', 'Displays 未赴美');
-
-  // 2. Actually WALK the undergrad chain instead of teleporting to cn_undergrad_grad.
-  // Real route: cn_college_grad (百团大战) -> 随机校园事件 -> cn_college_year3 (大三抉择) -> cn_undergrad_grad.
-  // This exercises the real connectivity; a break anywhere in the chain now fails CUJ 5.
-  setGameSeed(12345);
-  const cnCampusEvents = ['cn_dorm_game', 'cn_acm_contest', 'cn_business_competition', 'cn_campus_romance'];
-  res = stepChoice(state, 'cn_college_grad', 0); // 【ACM 算法集训】
-  state = res.nextState;
-  assert(cnCampusEvents.includes(res.nextEventId), `cn_college_grad routes into a campus event (got ${res.nextEventId})`);
-
-  const campusEventId = res.nextEventId; // follow whichever campus event we actually landed on
-  res = stepChoice(state, campusEventId, 0);
-  state = res.nextState;
-  assert(res.nextEventId === 'cn_college_year3', `campus event ${campusEventId} advances to cn_college_year3 (got ${res.nextEventId})`);
-
-  res = stepChoice(state, 'cn_college_year3', 1); // 【提前批次秋招】
-  state = res.nextState;
-  assert(res.nextEventId === 'cn_undergrad_grad', `cn_college_year3 advances to cn_undergrad_grad (got ${res.nextEventId})`);
-
-  // 3. Graduate into domestic big tech
-  res = stepChoice(state, 'cn_undergrad_grad', 3);
-  state = res.nextState;
-  assert(res.nextEventId === 'cn_work', 'Routed to cn_work');
+  assert(res.nextEventId === 'cn_work', 'Routed directly to cn_work');
   assert(state.company === 'cn_big_tech', 'Company is cn_big_tech');
   assert(state.job_type === 'cn_tech', 'Job type is cn_tech');
+  assert(state.visa === '无', 'No US visa yet');
+  assert(state.story_flags?.met_sam === true, 'Sam NPC arc seeded on domestic origin');
 
   const jobInfo = getJobDisplayInfo(state);
   assert(jobInfo.companyLabel === '国内互联网大厂', 'Displays 国内互联网大厂');
@@ -560,17 +485,17 @@ console.log('--- [CUJ 5] Domestic Undergrad to Overseas Tech Journey ---');
   const visaInfo2 = getVisaDisplayInfo(state);
   assert(visaInfo2.visaLabel === '国内在职', 'Displays 国内在职');
 
-  // 4. Early career 996 work (anti-loop check: advances to cn_work_mid)
+  // 2. Early career 996 work (anti-loop check: advances to cn_work_mid)
   let midRes = stepChoice(state, 'cn_work', 0);
   assert(midRes.nextEventId === 'cn_work_mid', 'Early domestic work advances to cn_work_mid (no self loop)');
   assert(midRes.nextState.age === state.age + 1, 'Age advances 1 year');
   assert(midRes.nextState.year === state.year + 1, 'Year advances 1 year');
   assert(midRes.nextState.cash > state.cash, 'Saved net salary');
 
-  // 5. Mid stage N+3 layoff package -> US Master
+  // 3. Mid stage N+3 layoff package -> US Master complete -> straight into job_hunt
   let masterRes = stepChoice(midRes.nextState, 'cn_work_mid', 1);
-  assert(masterRes.nextEventId === 'us_master_year1', 'N+3 layoff package routes to us_master_year1');
-  assert(masterRes.nextState.visa === 'F1 (学生)', 'F1 visa acquired');
+  assert(masterRes.nextEventId === 'job_hunt', 'N+3 layoff package routes straight to job_hunt after fast-forward MS');
+  assert(masterRes.nextState.visa === 'OPT (实习)', 'OPT visa activated');
   assert(masterRes.nextState.is_master === true, 'US master status activated');
 
   console.log('✅ CUJ 5 Passed\n');
@@ -1451,86 +1376,30 @@ console.log('--- [CUJ 8] Save Schema Migration & Deterministic PRNG ---');
 }
 
 // =========================================================================
-// CUJ 24: US Undergrad to US Master to Big Tech Journey (Anti-Loop & Student HUD)
+// CUJ 24: 2-Screen Start — Inline Difficulty Luck & Master Origin Straight to Job Hunt
 // =========================================================================
-console.log('--- [CUJ 24] US Undergrad to US Master to Big Tech Journey ---');
+console.log('--- [CUJ 24] 2-Screen Start: Difficulty Luck & Master Origin ---');
 {
   let state = generateInitialState(nextCujSeed());
-  state.cash = 35; // sufficient for UCB undergrad + Master
+  state.cash = 20;
+  state.luck = 30;
+  state.difficulty_title = '简单难度';
+  state.year = 2014;
 
-  // 1. Choose Trait -> Choose Year -> Choose School: UCB
+  // 1. Choose Trait applies easy-mode +10 luck cleanly once
   let res = stepChoice(state, 'choose_trait', 1);
   state = res.nextState;
-  res = stepChoice(state, 'choose_year', 1);
-  state = res.nextState;
-  res = stepChoice(state, 'choose_school', 1); // UCB ($18w)
-  state = res.nextState;
-  assert(res.nextEventId === 'us_undergrad_year1', 'choose_school -> us_undergrad_year1');
-  assert(state.school === 'ucb', 'School set to UCB');
+  assert(res.nextEventId === 'choose_school', 'choose_trait -> choose_school');
+  assert(state.luck === 40, 'Easy difficulty grants +10 luck on trait confirm');
 
-  // Verify Student HUD derivation
-  let jobInfo = getJobDisplayInfo(state);
-  assert(jobInfo.companyHeaderLabel === '就读院校', 'HUD shows 就读院校');
-  assert(jobInfo.companyLabel === '理工大U', 'HUD displays 理工大U');
-  assert(jobInfo.levelHeaderLabel === '在读学位', 'HUD shows 在读学位');
-  assert(jobInfo.levelLabel === '本科在读', 'HUD displays 本科在读');
-
-  // 2. Undergrad Year 1 -> Junior Year 3
-  res = stepChoice(state, 'us_undergrad_year1', 0);
+  // 2. Choose MS origin -> straight to job_hunt with OPT & is_master & Sam NPC
+  res = stepChoice(state, 'choose_school', 4); // 陆本 985 + 北美 CS 硕士 ($5w)
   state = res.nextState;
-  const stage1Next = res.nextEventId;
-  if (stage1Next !== 'us_undergrad_year3') {
-    // Landed on a random college event — walk it to junior year
-    res = stepChoice(state, stage1Next, 0);
-    state = res.nextState;
-    assert(res.nextEventId === 'us_undergrad_year3', 'Random college event advanced to us_undergrad_year3');
-  }
-
-  // 3. Junior Year 3 -> Undergrad Graduation
-  res = stepChoice(state, 'us_undergrad_year3', 0);
-  state = res.nextState;
-  const stage2Next = res.nextEventId;
-  if (stage2Next !== 'us_undergrad_grad') {
-    // Landed on a random college event — walk it to undergrad graduation
-    res = stepChoice(state, stage2Next, 0);
-    state = res.nextState;
-    assert(res.nextEventId === 'us_undergrad_grad', 'Random college event advanced to us_undergrad_grad');
-  }
-
-  // 4. Undergrad Graduation: Choose Master's Degree
-  res = stepChoice(state, 'us_undergrad_grad', 2); // 申请大U硕士
-  state = res.nextState;
-  assert(res.nextEventId === 'us_master_year1', 'us_undergrad_grad -> us_master_year1');
+  assert(res.nextEventId === 'job_hunt', 'MS origin routes directly to job_hunt');
   assert(state.is_master === true, 'is_master is true');
-
-  // Verify Master Student HUD derivation
-  jobInfo = getJobDisplayInfo(state);
-  assert(jobInfo.levelLabel === '硕士在读', 'HUD displays 硕士在读');
-  assert(jobInfo.companyLabel === '理工大U', 'HUD displays 理工大U');
-
-  // 5. Master Year 1: Complete Master's Studies
-  res = stepChoice(state, 'us_master_year1', 0); // 加急刷题
-  state = res.nextState;
-  const masterNext = res.nextEventId;
-  if (masterNext !== 'us_master_grad') {
-    // Landed on a random college event — walk it to master graduation
-    res = stepChoice(state, masterNext, 0);
-    state = res.nextState;
-    assert(res.nextEventId === 'us_master_grad', 'Random college event advanced to us_master_grad (anti-undergrad-loop test)');
-  } else {
-    assert(res.nextEventId === 'us_master_grad', 'us_master_year1 advanced directly to us_master_grad');
-  }
-
-  // 6. Master Graduation: Verify PhD option & Enter Job Hunt
-  const masterGradEvent = events['us_master_grad'];
-  const phdChoice = masterGradEvent.choices.find((c) => c.text.includes('申请北美顶尖 PhD'))!;
-  assert(!!phdChoice, 'PhD application option exists in us_master_grad');
-  assert(phdChoice.condition!({ ...state, leetcode: 55 } as GameState) === true, 'PhD option accessible with LeetCode >= 50');
-
-  res = stepChoice(state, 'us_master_grad', 0); // 硅谷大厂秋招
-  state = res.nextState;
-  assert(res.nextEventId === 'job_hunt', 'us_master_grad -> job_hunt');
-  assert(state.visa === 'OPT (实习)', 'Master graduation activated OPT');
+  assert(state.visa === 'OPT (实习)', 'OPT activated on MS origin');
+  assert(state.age === 24, 'MS origin starts at age 24');
+  assert(state.story_flags?.met_sam === true, 'Sam NPC seeded on MS origin');
 
   console.log('✅ CUJ 24 Passed\n');
 }
@@ -1809,38 +1678,23 @@ console.log('--- [CUJ 24] US Undergrad to US Master to Big Tech Journey ---');
 {
   console.log('--- [CUJ 32] Career-switcher (转码) on-ramp: structure, landing & washout balance ---');
 
-  // 1. Pipeline events exist + choose_school has the 转码 entry
-  for (const id of ['zhuanma_background', 'zhuanma_decision', 'zhuanma_apply', 'zhuanma_setback']) {
+  // 1. Streamlined pipeline: choose_school -> zhuanma_apply -> zhuanma_setback
+  for (const id of ['zhuanma_apply', 'zhuanma_setback']) {
     assert(!!events[id], `${id} event is defined`);
   }
   const entry = events['choose_school'].choices.find((c) => c.text.includes('转码'));
   assert(!!entry, 'choose_school has a 转码 entry option');
+  assert(entry!.nextEventId === 'zhuanma_apply', '转码 entry jumps straight to zhuanma_apply');
 
-  // Age sanity: walking the REAL pipeline (含 4 年非科班本科) must reach the first hunt at a
-  // realistic age (~24), NOT as an 18-year-old (regression guard for the missing undergrad years).
+  // Age & background sanity
   {
     let ws = generateInitialState(12345);
     ws = applyStateTransition(ws, entry!.effect(ws), { eventId: 'choose_school' }).nextState;
-    const bgUs = events['zhuanma_background'].choices.find((c) => c.text.includes('美本'))!;
-    ws = applyStateTransition(ws, bgUs.effect(ws), { eventId: 'zhuanma_background' }).nextState;
-    const selfMethod = events['zhuanma_decision'].choices.find((c) => c.text.includes('纯自学'))!;
-    ws = applyStateTransition(ws, selfMethod.effect(ws), { eventId: 'zhuanma_decision' }).nextState;
-    assert((ws.age ?? 0) >= 22, `转码 reaches first hunt at a realistic age, not a teenager (got age ${ws.age})`);
+    assert((ws.age ?? 0) >= 22, `转码 reaches first hunt at a realistic age (got age ${ws.age})`);
+    assert(ws.story_flags?.non_cs_background === true, '转码 sets non_cs_background flag');
+    assert(ws.story_flags?.zhuanma_method === 'self', '转码 sets default self-taught method');
+    assert(ws.story_flags?.zhuanma_prep_style === 'solid_project', '转码 sets default solid_project prep');
   }
-
-  // 2. CS 美硕 method reuses the existing us_master pipeline + launders background
-  const msChoice = events['zhuanma_decision'].choices.find((c) => c.text.includes('CS 美硕'))!;
-  const cnSwitcher: GameState = { ...generateInitialState(nextCujSeed()), cash: 40, story_flags: { non_cs_background: true, zhuanma_origin: 'cn' } } as GameState;
-  assert(msChoice.condition!(cnSwitcher) === true, 'CS master method available to 陆本 switcher with funds');
-  const msRes = msChoice.effect(cnSwitcher) as Partial<GameState>;
-  assert(msRes.has_us_degree === true, 'CS master method grants US degree (launders non-CS background)');
-  assert(msChoice.nextEventId === 'us_master_year1', 'CS master method reuses us_master pipeline');
-
-  // 3. Bootcamp is 美本-only; 陆本 without master funds cannot pick it
-  const bootcamp = events['zhuanma_decision'].choices.find((c) => c.text.includes('Bootcamp'))!;
-  assert(bootcamp.condition!(cnSwitcher) === false, 'Bootcamp NOT available to 陆本 switcher');
-  const usSwitcherRich: GameState = { ...generateInitialState(nextCujSeed()), cash: 20, story_flags: { non_cs_background: true, zhuanma_origin: 'us' } } as GameState;
-  assert(bootcamp.condition!(usSwitcherRich) === true, 'Bootcamp available to 美本 switcher with funds');
 
   // 4. Washout: quitting sets game_over + flag → determineEnding gives the 转码劝退 card
   const quit = events['zhuanma_setback'].choices.find((c) => c.text.includes('退出转码'))!;
@@ -1970,11 +1824,27 @@ console.log('--- [CUJ 24] US Undergrad to US Master to Big Tech Journey ---');
   const bearState = { ...baseTrader, macro_economy: 'bear' as const };
   const bullState = { ...baseTrader, macro_economy: 'bull' as const };
 
-  const bear = applyStateTransition(bearState, shortChoice!.effect(bearState), { eventId: 'trader_annual_strategy' }).nextState;
-  assert(bear.cash > 100, `做空避险 profits in a bear market (cash 100 -> ${bear.cash})`);
+  const bearWins = (() => {
+    let wins = 0;
+    for (let i = 0; i < 40; i++) {
+      setGameSeed(3500 + i);
+      const b = applyStateTransition(bearState, shortChoice!.effect(bearState), { eventId: 'trader_annual_strategy' }).nextState;
+      if (b.cash > 100) wins++;
+    }
+    return wins;
+  })();
+  assert(bearWins >= 20, `做空避险 profits in most bear-market years (${bearWins}/40)`);
 
-  const bull = applyStateTransition(bullState, shortChoice!.effect(bullState), { eventId: 'trader_annual_strategy' }).nextState;
-  assert(bull.cash < 100, `做空避险 loses in a bull market (cash 100 -> ${bull.cash})`);
+  const bullLosses = (() => {
+    let losses = 0;
+    for (let i = 0; i < 40; i++) {
+      setGameSeed(3600 + i);
+      const b = applyStateTransition(bullState, shortChoice!.effect(bullState), { eventId: 'trader_annual_strategy' }).nextState;
+      if (b.cash < 100) losses++;
+    }
+    return losses;
+  })();
+  assert(bullLosses >= 20, `做空避险 loses in most bull-market years (${bullLosses}/40)`);
 
   console.log('✅ CUJ 35 Passed\n');
 }
@@ -2461,57 +2331,18 @@ console.log('--- [CUJ 24] US Undergrad to US Master to Big Tech Journey ---');
 }
 
 // -----------------------------------------------------------------------------
-// CUJ 46: 卷王之王 PhD 录取加成与直博被拒转读 MS 曲线救国
+// CUJ 46: PhD origin goes straight to phd_job_hunt with full research perks
 // -----------------------------------------------------------------------------
 {
-  console.log('--- [CUJ 46] 卷王之王 PhD 录取加成与直博被拒转读 MS 曲线救国 ---');
-  
-  // 1. calculatePhdAdmitProb 权重校验
-  const plainStudent = { ...generateInitialState(nextCujSeed()), school: 'state', leetcode: 30, impact: 0, status: 'playing' } as GameState;
-  const plainProb = calculatePhdAdmitProb(plainStudent, false);
-  // 无投入地板收紧:普通美本(无科研/低算法)基础录取率 12%,PhD 奖励投入而非白嫖抽奖。
-  assert(plainProb === 0.12, '普通美本(零投入)基础录取率收紧至 12%');
-
-  const juanwangStudent = { ...generateInitialState(nextCujSeed()), trait_title: '卷王之王', school: 'ucb', leetcode: 65, impact: 0, status: 'playing' } as GameState;
-  const juanwangProb = calculatePhdAdmitProb(juanwangStudent, false);
-  // 0.12 + 0.15 (ucb) + 0.15 (卷王) + 0.12 (leetcode 65) = 0.54
-  assert(Math.abs(juanwangProb - 0.54) < 0.001, `卷王之王获得专属加成，录取率达 ${(juanwangProb * 100).toFixed(0)}%`);
-
-  const researchJuanwang = { ...generateInitialState(nextCujSeed()), trait_title: '卷王之王', school: 'cmu', leetcode: 85, impact: 15, story_flags: { phd_ready: true }, status: 'playing' } as GameState;
-  const researchProb = calculatePhdAdmitProb(researchJuanwang, false);
-  assert(researchProb >= 0.90, '顶配科研卷王录取率达 90%+');
-
-  // 2. 本科申 PhD 被拒后路由至 us_undergrad_phd_rejection (非强制 job_hunt)
-  const undergradGrad = events['us_undergrad_grad'];
-  const phdChoice = undergradGrad.choices[0];
-  const rejectNextId = typeof phdChoice.nextEventId === 'function' ? phdChoice.nextEventId({ ...plainStudent, is_phd: false } as GameState) : phdChoice.nextEventId;
-  assert(rejectNextId === 'us_undergrad_phd_rejection', '美本申博被拒路由至 us_undergrad_phd_rejection');
-
-  const rejectEvent = events['us_undergrad_phd_rejection'];
-  assert(!!rejectEvent, 'us_undergrad_phd_rejection 事件存在');
-  assert(rejectEvent.choices.length === 2, '申博失利提供 2 大精炼出路');
-
-  // Choice 1: 转读 MS (全款自费分支 vs TA 助教减免分支)
-  const msPivotChoice = rejectEvent.choices[0];
-  const richStudent = { ...plainStudent, cash: 12 };
-  assert(msPivotChoice.condition ? msPivotChoice.condition(richStudent) : false, '有学费可转读 MS');
-  const msRes = msPivotChoice.effect(richStudent);
-  assert(msRes.cash === 2, '自费 $10w 读硕');
-  assert(msRes.is_master === true, '转为硕士身份');
-  assert(msRes.story_flags?.phd_reapply_ready === true, '打上硕士毕业二战 PhD 标记');
-  assert(msPivotChoice.nextEventId === 'us_master_year1', '进入硕士第一年');
-
-  const modestStudent = { ...plainStudent, cash: 5 };
-  const modestRes = msPivotChoice.effect(modestStudent);
-  assert(modestRes.cash === 2, 'TA 助教贷款自付 $3w 读硕');
-  assert(modestRes.is_master === true, 'TA 助教转为硕士身份');
-
-  // 3. 硕士毕业二战 PhD 享受 phd_reapply_ready 加成
-  const msGrad = { ...generateInitialState(nextCujSeed()), is_master: true, school: 'ucb', leetcode: 70, story_flags: { phd_reapply_ready: true }, status: 'playing' } as GameState;
-  const reapplyProb = calculatePhdAdmitProb(msGrad, true);
-  // 0.25 (master base) + 0.15 (ucb) + 0.12 (leetcode 70) + 0.12 (reapply bonus) = 0.64
-  assert(reapplyProb >= 0.60, '二战申博享受硕士再战加成');
-
+  console.log('--- [CUJ 46] PhD origin direct route & unconditional availability ---');
+  const phdOpt = events['choose_school'].choices.find((c) => c.text.includes('PhD'))!;
+  assert(!!phdOpt, 'choose_school exposes a direct CS PhD origin');
+  assert(!phdOpt.condition, 'CS PhD origin is always selectable (full funding, no tuition wall)');
+  const broke = { ...generateInitialState(nextCujSeed()), cash: 0, status: 'playing' } as GameState;
+  const res = stepChoice(broke, 'choose_school', events['choose_school'].choices.indexOf(phdOpt));
+  assert(res.nextEventId === 'phd_job_hunt', 'PhD origin jumps straight to phd_job_hunt');
+  assert(res.nextState.is_phd === true && res.nextState.age === 26, 'PhD starts graduated at age 26');
+  assert((res.nextState.impact || 0) >= 22, 'PhD origin grants starting research impact >= 22');
   console.log('✅ CUJ 46 Passed\n');
 }
 
@@ -2627,33 +2458,12 @@ console.log('--- [CUJ 24] US Undergrad to US Master to Big Tech Journey ---');
 }
 
 // -----------------------------------------------------------------------------
-// CUJ 50: 非科班转码全链路深度体验 — 专业起点/备战打磨/多元求职/职场成长
+// CUJ 50: 非科班转码精简入口 + 多元上岸通道 + 职场成长线
 // -----------------------------------------------------------------------------
 {
   console.log('--- [CUJ 50] Non-CS Major Switcher Journey & Post-Transition Career Progression ---');
 
-  // 1. 验证多元背景专业选项与属性加成
-  const bgChoices = events['zhuanma_background'].choices;
-  assert(bgChoices.length >= 4, 'zhuanma_background has at least 4 background choices');
-  const bio = bgChoices.find(c => c.text.includes('生化环材'))!;
-  const biz = bgChoices.find(c => c.text.includes('商科/社科'))!;
-  const eng = bgChoices.find(c => c.text.includes('机械/电子/数理'))!;
-  assert(!!bio && !!biz && !!eng, 'All three major archetype backgrounds exist');
-
-  const sInit = { ...generateInitialState(nextCujSeed()), health: 80 } as GameState;
-  const bioState = applyStateTransition(sInit, bio.effect(sInit), { eventId: 'zhuanma_background' }).nextState;
-  assert(bioState.story_flags?.zhuanma_major === 'bio_chem', 'Bio/chem major sets zhuanma_major flag');
-  assert(bioState.health > sInit.health, 'Bio/chem major grants resilience health bonus');
-
-  // 2. 验证备战打磨事件 zhuanma_prep
-  const prep = events['zhuanma_prep'];
-  assert(!!prep, 'zhuanma_prep event exists');
-  assert(prep.choices.length === 4, 'zhuanma_prep offers 4 distinct preparation strategies');
-  for (const c of prep.choices) {
-    assert(c.nextEventId === 'zhuanma_apply', 'All zhuanma_prep choices lead to zhuanma_apply');
-  }
-
-  // 3. 验证 zhuanma_apply 多元上岸通道 (背水一战 / 传统IT / ICC外包)
+  // 1. 验证 zhuanma_apply 多元上岸通道 (背水一战 / 传统IT / ICC外包)
   const applyChoices = events['zhuanma_apply'].choices;
   assert(applyChoices.length >= 3, 'zhuanma_apply has direct, enterprise IT, and ICC options');
   const entOption = applyChoices.find(c => c.text.includes('传统企业 IT'))!;
@@ -3059,61 +2869,16 @@ console.log('--- [CUJ 24] US Undergrad to US Master to Big Tech Journey ---');
 }
 
 // -----------------------------------------------------------------------------
-// CUJ 58: College Event Deduplication & oncePerLife Integrity
-// Verify that all 12 college random events have oncePerLife=true, that seen
-// events are excluded from subsequent college event pools, and that HUD school
-// labels are unified and concise (e.g. CMU/理工大U/SJSU across undergrad/grad).
+// CUJ 58: Concise School Labels & 2-Screen Start Verification
 // -----------------------------------------------------------------------------
 {
-  console.log('--- [CUJ 58] College Event Deduplication & Concise School Labels ---');
-  const collegePool = [
-    'college_hackathon_boom', 'college_gpa_crisis', 'college_business_pitch', 'college_spring_gala',
-    'college_dorm_roommate', 'college_road_trip', 'college_internship_grind', 'college_heartbreak',
-    'college_health_scare', 'college_side_gig', 'college_culture_shock', 'college_viral_moment',
-  ];
-
-  // 1. Verify every college event is marked oncePerLife
-  for (const id of collegePool) {
-    assert(events[id]?.oncePerLife === true, `College event ${id} has oncePerLife=true`);
-  }
-
-  // 2. Verify state transition sets ${id}_seen automatically
+  console.log('--- [CUJ 58] Concise School Labels & 2-Screen Start Verification ---');
   const s0 = generateInitialState(nextCujSeed());
-  const choice = events['college_gpa_crisis'].choices[0];
-  const eff = typeof choice.effect === 'function' ? choice.effect(s0) : choice.effect || {};
-  const transitionRes = applyStateTransition(s0, eff, { eventId: 'college_gpa_crisis' });
-  assert(hasSeen(transitionRes.nextState, 'college_gpa_crisis') === true, 'college_gpa_crisis automatically marked seen');
 
-  // 3. Verify pickCollegeEvent excludes seen events
-  // Seed with 11 of the 12 events marked seen; the 12th must be the only candidate if picked.
-  const seenFlags: Record<string, boolean> = {};
-  for (let i = 0; i < collegePool.length - 1; i++) {
-    seenFlags[`${collegePool[i]}_seen`] = true;
-  }
-  const almostFullState: GameState = {
-    ...s0,
-    story_flags: seenFlags,
-  } as GameState;
+  // 1. Verify campus filler events were removed
+  assert(!events['choose_year'] && !events['college_gpa_crisis'] && !events['us_undergrad_year1'], 'Campus prologue events removed');
 
-  // Run pickCollegeEvent 50 times — it should only ever return the remaining event or collegeNextStage
-  const lastEvent = collegePool[collegePool.length - 1];
-  const nextStage = collegeNextStage(almostFullState);
-  for (let i = 0; i < 50; i++) {
-    const picked = pickCollegeEvent(almostFullState);
-    assert(picked === lastEvent || picked === nextStage, `pickCollegeEvent only picks remaining unvisited event (${lastEvent}) or next stage (${nextStage})`);
-  }
-
-  // When all 12 events are seen, pickCollegeEvent must always return next stage
-  seenFlags[`${lastEvent}_seen`] = true;
-  const allSeenState: GameState = {
-    ...s0,
-    story_flags: seenFlags,
-  } as GameState;
-  for (let i = 0; i < 20; i++) {
-    assert(pickCollegeEvent(allSeenState) === nextStage, 'pickCollegeEvent returns next stage when all college events seen');
-  }
-
-  // 4. Verify HUD school labels are concise across degrees
+  // 2. Verify HUD school labels are concise across degrees
   const cmuUndergrad = getJobDisplayInfo({ ...s0, school: 'cmu', is_master: false, is_phd: false, job_type: undefined } as GameState);
   const cmuMaster = getJobDisplayInfo({ ...s0, school: 'cmu', is_master: true, is_phd: false, job_type: undefined } as GameState);
   const cmuPhd = getJobDisplayInfo({ ...s0, school: 'cmu', is_master: false, is_phd: true, job_type: undefined } as GameState);

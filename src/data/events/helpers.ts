@@ -43,40 +43,6 @@ export const deductAssets = (s: GameState, cost: number): { cash: number; stocks
   };
 };
 
-/**
- * 计算北美顶尖 CS 全奖 PhD 录取概率
- * 综合评估：学校声誉、卷王天赋、学术成果 Impact、算法硬实力、实验室推荐信与 MS 曲线救国重申加成
- */
-export const calculatePhdAdmitProb = (s: GameState, isMaster: boolean = false): number => {
-  // 无投入地板压低:PhD 应奖励科研(impact)/算法(leetcode)投入,而非"零背景白嫖抽奖"。
-  // undergrad base 0.20→0.12;下方 clamp 下限 0.10→0.06。强背景加成与 0.92 顶配封顶不变。
-  // (master base 保持 0.25:MS 申博路径已有 leetcode>=50 || impact>=10 准入门槛把关,非无投入。)
-  let prob = isMaster ? 0.25 : 0.12;
-  if (s.school === 'cmu') prob += 0.20;
-  else if (s.school === 'ucb') prob += 0.15;
-
-  // 卷王之王天生做题家与抗压科研爆发力加成
-  if (s.trait_title === '卷王之王') prob += 0.15;
-  if (s.trait_title === '天选之子') prob += 0.10;
-
-  // 学术成果与论文影响力 (Impact)
-  const impact = s.impact || 0;
-  if (impact >= 20) prob += 0.25;
-  else if (impact >= 10) prob += 0.15;
-  else if (impact >= 5) prob += 0.08;
-
-  // 算法硬实力与 GPA 梯队
-  if (s.leetcode >= 80) prob += 0.18;
-  else if (s.leetcode >= 60) prob += 0.12;
-  else if (s.leetcode >= 45) prob += 0.06;
-
-  // 实验室强推与 MS 二战 PhD 加成
-  if (s.story_flags?.phd_ready) prob += 0.18;
-  if (s.story_flags?.phd_reapply_ready) prob += 0.12;
-
-  return Math.min(0.92, Math.max(0.06, prob));
-};
-
 // 跳槽与社招定级：
 // 1. 无职级萌新/应届生按学历定级 (本科/硕士 L3, PhD L4)；
 // 2. 非标准职级映射 (OpenAI MTS 对应 L6 Staff/L5 Senior, Founder 对应 L7/L6/L5)；
@@ -256,38 +222,6 @@ export const stampSeen = (s: GameState, id: string, strainDelta = 0): StoryFlags
     flags.partner_strain = (s.story_flags?.partner_strain || 0) + strainDelta;
   }
   return flags;
-};
-
-// Where a college random event routes AFTER it resolves (also the "skip" target
-// when no random event fires). Honors the `college_next` flag set by the year
-// event so the same pool can fire both mid-college (-> junior year) and in the
-// final year (-> graduation), across undergrad / master / domestic.
-export const collegeNextStage = (s: GameState): string => {
-  const next = s.story_flags?.college_next;
-  if (next === 'us_master_grad') return 'us_master_grad';
-  if (next === 'us_undergrad_grad') return 'us_undergrad_grad';
-  if (next === 'cn_undergrad_grad') return 'cn_undergrad_grad';
-  // Master students settle to master graduation; undergrad mid-college -> junior year.
-  return (s.is_master || (s.housing_name || '').includes('美硕')) ? 'us_master_grad' : 'us_undergrad_year3';
-};
-
-// Probabilistic college-event injection. Only ~60% of the time does a random
-// college event fire; otherwise we skip straight to the next stage. This is a
-// reboot-heavy game, so a FIXED number of mandatory college screens every run
-// would feel like padding on repeat playthroughs — this keeps pacing varied
-// (some runs get 0, 1, or 2 events) while the pool of 12 keeps content fresh.
-// The pool ids are written INLINE so the reachability audit (which parses
-// nextEventId.toString()) still discovers every event in the pool.
-export const pickCollegeEvent = (s: GameState): string => {
-  if (gameRandom() < 0.4) return collegeNextStage(s); // ~40% skip -> straight to next stage
-  const pool = [
-    'college_hackathon_boom', 'college_gpa_crisis', 'college_business_pitch', 'college_spring_gala',
-    'college_dorm_roommate', 'college_road_trip', 'college_internship_grind', 'college_heartbreak',
-    'college_health_scare', 'college_side_gig', 'college_culture_shock', 'college_viral_moment',
-  ];
-  const eligible = pool.filter((id) => !hasSeen(s, id));
-  if (eligible.length === 0) return collegeNextStage(s);
-  return eligible[Math.floor(gameRandom() * eligible.length)];
 };
 
 // Shared O1 (extraordinary-ability visa) approval probability, so every event that

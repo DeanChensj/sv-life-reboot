@@ -71,14 +71,14 @@ export const LEVEL_PROFILES: Record<CareerLevel, LevelProfile> = {
   'L7 (Senior Staff)': {
     rank: 7, label: 'L7 (Senior Staff)', stage: 'staff_plus',
     className: 'text-fuchsia-300 bg-fuchsia-500/15 border-fuchsia-500/30 shadow-[0_0_8px_rgba(217,70,239,0.25)]',
-    organicPromoReq: { impact: 45, leetcode: 70, network: 35, tc: 45, health: 40 },
-    hopImpactGate: 45,
+    organicPromoReq: { impact: 40, leetcode: 70, network: 30, tc: 45, health: 40 },
+    hopImpactGate: 40,
   },
   'L8 (Principal)': {
     rank: 8, label: 'L8 (Principal)', stage: 'staff_plus',
     className: 'text-amber-300 bg-amber-500/15 border-amber-500/30 shadow-[0_0_8px_rgba(251,191,36,0.3)]',
-    organicPromoReq: { impact: 80, leetcode: 80, network: 50, tc: 65, health: 45 },
-    hopImpactGate: 80,
+    organicPromoReq: { impact: 55, leetcode: 75, network: 40, tc: 65, health: 45 },
+    hopImpactGate: 55,
   },
 };
 
@@ -107,7 +107,7 @@ export const normalizeLevel = (level?: string, s?: GameState): CareerLevel | nul
     return (tc >= 60 || impact >= 20) ? 'L6 (Staff)' : 'L5 (Senior)';
   }
   if (level === 'CEO & Founder' || level === 'CTO & Co-Founder') {
-    return impact >= 45 ? 'L7 (Senior Staff)' : impact >= 20 ? 'L6 (Staff)' : 'L5 (Senior)';
+    return impact >= 40 ? 'L7 (Senior Staff)' : impact >= 20 ? 'L6 (Staff)' : 'L5 (Senior)';
   }
   // AI-startup early core member (career.ts poach). Without this it fell through to null and
   // callers defaulted to 'L3', so 疯狂内卷 "promoted" an ex-L7 down to L4 with celebratory copy.

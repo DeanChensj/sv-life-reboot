@@ -23,11 +23,11 @@ interface YearEndSummaryBannerProps {
 
 export const YearEndSummaryBanner: React.FC<YearEndSummaryBannerProps> = ({ snapshot }) => {
   const { preState, postState, prevActionMessage, settlementMessage, isAlertYear } = snapshot;
-  const [expanded, setExpanded] = useState<boolean>(isAlertYear);
+  const [expanded, setExpanded] = useState<boolean>(false);
 
   useEffect(() => {
-    setExpanded(isAlertYear);
-  }, [snapshot, isAlertYear]);
+    setExpanded(false);
+  }, [snapshot]);
 
   const isHomeowner = isOwnedHousing(preState.housing_name);
   const perfPreview = previewAnnualPerfReview(preState);

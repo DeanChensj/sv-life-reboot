@@ -629,7 +629,7 @@ export const settlementEvents: Record<string, GameEvent> = {
               // Natural-life ending: at the lifespan cap the game resolves even if the
               // player never hit FIRE and never died — enabling the "content" endings
               // (中产退休/海归/上岸/佛系). The `message`/`status` spread overrides above.
-              ...(s.age + 1 >= 45 ? { status: 'retired' as const } : {}),
+              ...(s.age + 1 >= 48 ? { status: 'retired' as const } : {}),
            };
         },
         nextEventId: (s) => {

@@ -77,7 +77,7 @@ const currentLadderRung = (s: GameState): string => {
   if (baseLevel === 'MTS') {
     baseLevel = (s.tc >= 60 || (s.impact || 0) >= 20) ? 'L6 (Staff)' : 'L5 (Senior)';
   } else if (baseLevel === 'CEO & Founder' || baseLevel === 'CTO & Co-Founder') {
-    baseLevel = (s.impact || 0) >= 45 ? 'L7 (Senior Staff)' : (s.impact || 0) >= 20 ? 'L6 (Staff)' : 'L5 (Senior)';
+    baseLevel = (s.impact || 0) >= 40 ? 'L7 (Senior Staff)' : (s.impact || 0) >= 20 ? 'L6 (Staff)' : 'L5 (Senior)';
   } else if (baseLevel === '资深研发/Tech Lead') {
     baseLevel = 'L5 (Senior)';
   } else if (baseLevel === '国内研发' || baseLevel === '初级研发') {
@@ -97,7 +97,7 @@ export const hopTargetLevel = (s: GameState): string => {
 
   // 在职主动跳槽：尝试阶梯 +1，若 impact 不足则平跳 (Lateral)
   const target = LADDER[Math.min(LADDER.length - 1, curIdx + 1)];
-  const need: Record<string, number> = { 'L6 (Staff)': 20, 'L7 (Senior Staff)': 45, 'L8 (Principal)': 80 };
+  const need: Record<string, number> = { 'L6 (Staff)': 20, 'L7 (Senior Staff)': 40, 'L8 (Principal)': 55 };
   if (need[target] && (s.impact || 0) < need[target]) return LADDER[curIdx];
   return target;
 };
@@ -695,7 +695,7 @@ export const midYearEventRouter = (s: GameState): string => {
        workEvents.push('career_org_tech_lead_campaign');
      }
       if (isCorporate && (s.level === 'L7 (Senior Staff)' || s.level === 'Senior Staff' || s.level === 'L8 (Principal)') && (s.impact || 0) >= 30 && !hasSeen(s, 'career_executive_tech_steering')) {
-        // L7+ 在 45 岁退休上限前本就稀少，移除多余的 0.35 门槛并适度加权，确保高阶玩家能体验到标志性委员会事件。
+        // L7+ 在 48 岁退休上限前本就稀少，移除多余的 0.35 门槛并适度加权，确保高阶玩家能体验到标志性委员会事件。
         workEvents.push('career_executive_tech_steering', 'career_executive_tech_steering', 'career_executive_tech_steering');
       }
 

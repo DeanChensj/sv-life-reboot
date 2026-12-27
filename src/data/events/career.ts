@@ -671,11 +671,11 @@ export const careerEvents: Record<string, GameEvent> = {
               return { mid_year: true, season_stage: 'h1', health: Math.max(0, s.health - 15), tc: s.tc + 12.0, level: 'L6 (Staff)', impact: addImpact(s, 10), last_promo_age: s.age, message: '奇迹登顶！你打破硅谷天花板，结合顶层架构产出与全公司影响力，成功晋升为万里挑一的 L6 Staff 架构师！总包调升 +$12w！' };
             }
           } else if (normLvl === 'L6 (Staff)') {
-            const promoChance = 0.10 + ((s.charm || 10) * 0.003) + ((s.network || 10) * 0.003) + (isKingOfRoll ? 0.05 : 0);
-            if (meetsOrganicPromo(s, 'L7 (Senior Staff)') && yearsInGrade >= 2 && pass && gameRandom() < Math.min(0.20, promoChance)) return { mid_year: true, season_stage: 'h1', health: Math.max(0, s.health - 15), tc: s.tc + 20.0, level: 'L7 (Senior Staff)', impact: addImpact(s, 12), last_promo_age: s.age, message: '战略突围！凭借高层 VP Sponsor 与跨部门整合能力，全票通过晋升为 L7 Senior Staff 资深架构师！总包狂飙 +$20w！' };
+            const promoChance = 0.14 + ((s.charm || 10) * 0.004) + ((s.network || 10) * 0.004) + (isKingOfRoll ? 0.06 : 0);
+            if (meetsOrganicPromo(s, 'L7 (Senior Staff)') && yearsInGrade >= 2 && pass && gameRandom() < Math.min(0.28, promoChance)) return { mid_year: true, season_stage: 'h1', health: Math.max(0, s.health - 15), tc: s.tc + 20.0, level: 'L7 (Senior Staff)', impact: addImpact(s, 12), last_promo_age: s.age, message: '战略突围！凭借高层 VP Sponsor 与跨部门整合能力，全票通过晋升为 L7 Senior Staff 资深架构师！总包狂飙 +$20w！' };
           } else if (normLvl === 'L7 (Senior Staff)') {
-            const promoChance = 0.08 + ((s.charm || 10) * 0.002) + ((s.network || 10) * 0.002) + (isKingOfRoll ? 0.04 : 0);
-            if (meetsOrganicPromo(s, 'L8 (Principal)') && yearsInGrade >= 2 && pass && gameRandom() < Math.min(0.15, promoChance)) return { mid_year: true, season_stage: 'h1', health: Math.max(0, s.health - 15), tc: s.tc + 35.0, level: 'L8 (Principal)', impact: addImpact(s, 15), last_promo_age: s.age, message: '硅谷封神！凭借全公司顶级声望与董事会强力支持，获聘为全公司屈指可数的 L8 Principal 首席架构师！总包调升 +$35w！' };
+            const promoChance = 0.12 + ((s.charm || 10) * 0.004) + ((s.network || 10) * 0.004) + (isKingOfRoll ? 0.06 : 0);
+            if (meetsOrganicPromo(s, 'L8 (Principal)') && (yearsInGrade >= 2 || (yearsInGrade >= 1 && (s.impact || 0) >= 60)) && pass && gameRandom() < Math.min(0.30, promoChance)) return { mid_year: true, season_stage: 'h1', health: Math.max(0, s.health - 15), tc: s.tc + 35.0, level: 'L8 (Principal)', impact: addImpact(s, 15), last_promo_age: s.age, message: '硅谷封神！凭借全公司顶级声望与董事会强力支持，获聘为全公司屈指可数的 L8 Principal 首席架构师！总包调升 +$35w！' };
           }
           const meritBonus = gameRandom() < 0.35 ? 2.0 : 1.0;
           // 升职受阻诊断:Staff+(L5→L6+)这段的隐形门槛(impact/人脉/leadership)在没升成时明确告知
@@ -1229,12 +1229,11 @@ export const careerEvents: Record<string, GameEvent> = {
           const cur = s.level || (s.is_phd ? 'L4' : 'L3');
           return normalizeLevel(cur, s) === 'L6 (Staff)' && meetsOrganicPromo(s, 'L7 (Senior Staff)');
         },
-        reqBadge: '需 L6 职级 & LeetCode >= 70 & Impact >= 45',
+        reqBadge: '需 L6 职级 & LeetCode >= 70 & Impact >= 40',
         costBadge: '消耗健康与高阶政治与战略心智',
         effect: (s) => {
-          const winRate = 0.05 + ((s.charm || 10) / 100) * 0.20 + ((s.network || 10) / 100) * 0.20 + (s.leetcode / 100) * 0.08 + ((s.impact || 0) / 100) * 0.25;
-          // Cap so L7 stays rarer than the capped-0.24 L6 (was uncapped ~32-45%).
-          const win = gameRandom() < Math.min(0.16, winRate);
+          const winRate = 0.08 + ((s.charm || 10) / 100) * 0.20 + ((s.network || 10) / 100) * 0.20 + (s.leetcode / 100) * 0.08 + ((s.impact || 0) / 100) * 0.25;
+          const win = gameRandom() < Math.min(0.25, winRate);
           return win 
             ? { level: 'L7 (Senior Staff)', tc: s.tc + 20, health: Math.max(0, s.health - 15), impact: addImpact(s, 10), last_promo_age: s.age, message: ' 战略封神！你在跨部门架构评审中凭借高层 VP Sponsor 撑腰与无可撼动的技术领导力，正式晋升为 L7 Senior Staff Engineer 资深架构师！总包 (TC) 狂飙 +20 万美元！' }
             : { health: Math.max(0, s.health - 15), impact: addImpact(s, 5), message: '晋升委员会否决了你的 L7 Senior Staff 申请，认为你在高层政治阵营拉拢与全公司级战略视野上仍需深耕。白卷了一整年。' };
@@ -1248,12 +1247,11 @@ export const careerEvents: Record<string, GameEvent> = {
           const cur = s.level || (s.is_phd ? 'L4' : 'L3');
           return normalizeLevel(cur, s) === 'L7 (Senior Staff)' && meetsOrganicPromo(s, 'L8 (Principal)');
         },
-        reqBadge: '需 L7 职级 & LeetCode >= 80 & Impact >= 80',
+        reqBadge: '需 L7 职级 & LeetCode >= 75 & Impact >= 55',
         costBadge: '消耗健康与终极政治心智',
         effect: (s) => {
-          const winRate = 0.04 + ((s.charm || 10) / 100) * 0.15 + ((s.network || 10) / 100) * 0.15 + (s.leetcode / 100) * 0.05 + ((s.impact || 0) / 100) * 0.20;
-          // Cap so L8 (Principal) stays the rarest band (was uncapped ~24-34%).
-          const win = gameRandom() < Math.min(0.11, winRate);
+          const winRate = 0.08 + ((s.charm || 10) / 100) * 0.15 + ((s.network || 10) / 100) * 0.15 + (s.leetcode / 100) * 0.05 + ((s.impact || 0) / 100) * 0.20;
+          const win = gameRandom() < Math.min(0.28, winRate);
           return win 
             ? { level: 'L8 (Principal)', tc: s.tc + 35, health: Math.max(0, s.health - 15), impact: addImpact(s, 12), last_promo_age: s.age, message: ' 硅谷传世神话！你在董事会闭门答辩中赢得 CEO 与顶级投资人一致肯定，破格受聘为全公司屈指可数的 L8 Principal Engineer 首席架构师/技术院士！年薪总包与期权暴涨 (+$35w TC)！' }
             : { health: Math.max(0, s.health - 15), impact: addImpact(s, 5), message: 'L8 职级名额受全公司顶层 Quota 严格限制，尽管你的产出极其卓越，但在董事会与高管派系答辩中仍以一票之差抱憾延期。白卷了一整年。' };
@@ -2822,11 +2820,11 @@ export const careerEvents: Record<string, GameEvent> = {
     description: '几年过去，Raj 凭借卓越的向上管理顺利升任部门 Director 并进入了职级评审委员会 (Promotion Board)！现在你冲击 L7 Senior Staff 的晋升材料正摆在委员会桌上——这是硅谷职级中一次关键的大跳：',
     choices: [
       {
-        // 盟友托举 = 大幅提升过会概率(常规 L6→L7 约 20%),但仍需硬实力 (impact>=45),非白送;
+        // 盟友托举 = 大幅提升过会概率(常规 L6→L7 约 25%),但仍需硬实力 (impact>=40),非白送;
         // 且只作用于 L6→L7 (由 helpers 路由限定 level==='L6 (Staff)')。
-        text: '【盟友全力托举】(此前与 Raj 结为盟友，Raj 在闭门评审中力推你的 Case · 需 Impact >= 45)',
-        condition: (s) => Boolean(s.story_flags?.raj_ally) && (s.impact || 0) >= 45,
-        reqBadge: '需盟友支持 & Impact >= 45',
+        text: '【盟友全力托举】(此前与 Raj 结为盟友，Raj 在闭门评审中力推你的 Case · 需 Impact >= 40)',
+        condition: (s) => Boolean(s.story_flags?.raj_ally) && (s.impact || 0) >= 40,
+        reqBadge: '需盟友支持 & Impact >= 40',
         hideIfUnavailable: true,
         effect: (s) => {
           const win = gameRandom() < 0.40;
@@ -2838,8 +2836,8 @@ export const careerEvents: Record<string, GameEvent> = {
       },
       {
         text: '【硬核技术折服】(凭借绝对过硬的 Impact 与代码能力征服评审会)',
-        condition: (s) => (s.impact || 0) >= 45 || s.leetcode >= 80,
-        reqBadge: '需 Impact >= 45 或 LeetCode >= 80',
+        condition: (s) => (s.impact || 0) >= 40 || s.leetcode >= 80,
+        reqBadge: '需 Impact >= 40 或 LeetCode >= 80',
         effect: (s) => {
           const win = gameRandom() < 0.25;
           return win
